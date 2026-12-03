@@ -36,6 +36,7 @@ Rails.application.routes.draw do
       resource :id_scan, only: %i[show], module: :tools
       resource :photo_crop, only: %i[show create], module: :tools
       resource :screening, only: %i[create], module: :tools
+      resource :settings, only: %i[update], module: :tools
     end
   end
 end

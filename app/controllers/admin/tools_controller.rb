@@ -19,6 +19,7 @@ module Admin
         offenders: mask_api_key(ENV["OFFENDERS_IO_API_KEY"])
       }
       @offenders_usage = ApiUsageLog.monthly_offenders_summary
+      @sex_offender_check_enabled = AppSetting.sex_offender_check_enabled?
     end
 
     def mask_api_key(value)

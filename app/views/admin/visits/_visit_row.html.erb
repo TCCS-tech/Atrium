@@ -46,6 +46,9 @@
     <% when "denied" %>
       <span class="badge bg-dark">Denied</span>
     <% end %>
+    <% if visit.sex_offender_raw_response["status"] == "skipped" %>
+      <span class="badge bg-warning-subtle text-dark border mt-1">Offender Check Skipped</span>
+    <% end %>
   </td>
 
   <td class="small">

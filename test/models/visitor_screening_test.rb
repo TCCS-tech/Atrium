@@ -46,4 +46,25 @@ class VisitorScreeningTest < ActiveSupport::TestCase
     assert visit.pending_review?
     assert_equal "both", visit.alert_reason
   end
+
+  test "skips sex offender API when disabled by admin, but never skips local blacklist" do
+    AppSetting.set_sex_offender_check!(false)
+
+    # Offender-named visitor is NOT flagged by API when disabled, and status is recorded as skipped
+    normal = User.create!(firstname: "Demo", lastname: "Offender")
+    visit = Visit::CheckIn.perform!(normal)
+    assert visit.checked_in?
+    assert_equal "skipped", visit.sex_offender_raw_response["status"]
+    assert_equal "skipped", visit.alert_details["sex_offender_status"]
+
+    # Local blacklist is NEVER skipped
+    BlacklistEntry.create!(firstname: "Blocked", lastname: "Person", notes: "Do not admit")
+    blocked = User.create!(firstname: "Blocked", lastname: "Person")
+    blocked_visit = Visit::CheckIn.perform!(blocked)
+    assert blocked_visit.pending_review?
+    assert_equal "blacklist", blocked_visit.alert_reason
+    assert_equal "skipped", blocked_visit.sex_offender_raw_response["status"]
+  ensure
+    AppSetting.set_sex_offender_check!(true)
+  end
 end

@@ -41,6 +41,44 @@
     </div>
   </div>
 
+  <!-- Offenders.io API Check Toggle -->
+  <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <h2 class="h5 fw-bold tccs-navy mb-0">Offenders.io API Screening</h2>
+          <% if @sex_offender_check_enabled %>
+            <span class="badge bg-success">ON</span>
+          <% else %>
+            <span class="badge bg-warning text-dark">OFF — Skipped</span>
+          <% end %>
+        </div>
+        <div class="small text-muted">
+          When turned OFF, Offenders.io API checks are recorded as <code>skipped</code> on each visit.
+          <strong>Local blacklist checks are never skipped.</strong>
+        </div>
+      </div>
+
+      <%= form_with url: admin_tools_settings_path, method: :patch, class: "d-flex align-items-center gap-3" do |f| %>
+        <div class="form-check form-check-inline mb-0">
+          <%= f.radio_button :sex_offender_check_enabled, "true",
+                id: "offender_check_on",
+                checked: @sex_offender_check_enabled,
+                class: "form-check-input" %>
+          <%= f.label :sex_offender_check_enabled, "ON", for: "offender_check_on", class: "form-check-label fw-semibold" %>
+        </div>
+        <div class="form-check form-check-inline mb-0">
+          <%= f.radio_button :sex_offender_check_enabled, "false",
+                id: "offender_check_off",
+                checked: !@sex_offender_check_enabled,
+                class: "form-check-input" %>
+          <%= f.label :sex_offender_check_enabled, "OFF (Skip)", for: "offender_check_off", class: "form-check-label fw-semibold" %>
+        </div>
+        <%= f.submit "Save", class: "btn btn-sm btn-tccs-primary px-3" %>
+      <% end %>
+    </div>
+  </div>
+
   <!-- Dry-Run Screening Tester -->
   <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
     <div class="d-flex justify-content-between align-items-center mb-3">
@@ -76,6 +114,9 @@
       <div class="mt-3 alert <%= @screening_result.flagged? ? 'alert-danger' : 'alert-success' %> mb-0">
         <div class="fw-bold mb-1">
           <%= @screening_result.flagged? ? "FLAGGED (#{@screening_result.alert_reason.humanize})" : "CLEAR — No blacklist or sex offender matches" %>
+          <% if @screening_result.sex_offender_skipped? %>
+            <span class="badge bg-warning text-dark ms-2">Offender API Check Skipped</span>
+          <% end %>
         </div>
         <pre class="small mb-0 mt-2 bg-dark text-light p-3 rounded border"><%= JSON.pretty_generate({ alert_details: @screening_result.alert_details, sex_offender_raw_response: @screening_result.sex_offender_raw_response }) %></pre>
       </div>
