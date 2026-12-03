@@ -1,0 +1,58 @@
+<div id="<%= dom_id(visit, :alert_card) %>" class="alert alert-danger border-danger shadow-sm rounded-4 p-4 mb-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <div>
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <span class="badge bg-danger text-uppercase">Security Alert</span>
+        <strong class="fs-5"><%= visit.visitor.full_name %></strong>
+        <% if visit.location.present? %>
+          <span class="badge bg-dark text-capitalize"><%= visit.location %></span>
+        <% end %>
+        <span class="text-muted small">(&thinsp;<%= visit.alert_reason.to_s.humanize %> match&thinsp;)</span>
+      </div>
+      <div class="small">
+        Waiting at front desk kiosk since <%= visit.created_at.strftime("%-I:%M %p %Z") %>.
+        <% if visit.alert_details["blacklist_matches"].present? %>
+          <span class="ms-2 fw-semibold">
+            Blacklist note: <%= visit.alert_details["blacklist_matches"].map { |m| m["notes"].presence || m["name"] }.join("; ") %>
+          </span>
+        <% end %>
+        <% if visit.alert_details["sex_offender_matches"].present? %>
+          <span class="ms-2 fw-semibold">
+            Registry match (<%= visit.alert_details["sex_offender_provider"] %>)
+          </span>
+        <% end %>
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+      <% offenders = Array(visit.sex_offender_raw_response["offenders"]) %>
+      <% if offenders.any? %>
+        <button type="button"
+                class="btn btn-warning fw-semibold"
+                data-action="click->offenders-modal#open"
+                data-offenders-title="Offender Records — <%= visit.visitor.full_name %>"
+                data-offenders-subtitle="<%= pluralize(offenders.size, 'record') %> returned · Checked at <%= visit.created_at.strftime('%b %-d, %Y %-I:%M %p %Z') %>"
+                data-offenders-payload="<%= offenders.to_json %>">
+          Offender (<%= offenders.size %>)
+        </button>
+      <% end %>
+      <button type="button"
+              class="btn btn-outline-dark fw-semibold"
+              data-action="click->json-modal#open"
+              data-json-title="Screening Data — <%= visit.visitor.full_name %>"
+              data-json-subtitle="Alert: <%= visit.alert_reason.to_s.humanize %> · Checked at <%= visit.created_at.strftime('%b %-d, %Y %-I:%M %p %Z') %>"
+              data-json-payload="<%= { alert_reason: visit.alert_reason, alert_details: visit.alert_details, sex_offender_raw_response: visit.sex_offender_raw_response }.to_json %>">
+        Review JSON
+      </button>
+      <%= button_to "Override & Allow Check-In",
+            admin_visit_override_path(visit),
+            method: :post,
+            class: "btn btn-success fw-semibold",
+            data: { turbo_confirm: "Override alert and allow #{visit.visitor.full_name} onto campus?" } %>
+      <%= button_to "Deny Entry",
+            admin_visit_denial_path(visit),
+            method: :post,
+            class: "btn btn-outline-danger fw-semibold" %>
+    </div>
+  </div>
+</div>

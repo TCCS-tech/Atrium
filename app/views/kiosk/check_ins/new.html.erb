@@ -1,0 +1,112 @@
+<% content_for :title, "Scan ID to Sign In — Atrium" %>
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+
+<div class="kiosk-fit-screen container py-2 py-md-3 d-flex flex-column justify-content-between" style="max-width: 680px;" data-controller="barcode-scanner kiosk-location">
+  <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+    <div class="d-flex align-items-center gap-2">
+      <%= image_tag "tccs-logo.png", style: "height: 36px; width: auto;", alt: "TCCS" %>
+      <div>
+        <h1 class="h5 fw-bold tccs-navy mb-0">Visitor Sign In</h1>
+        <div class="text-muted" style="font-size: 0.78rem;">Scan the barcode on the back of your ID</div>
+      </div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <select class="form-select form-select-sm fw-semibold"
+              style="width: auto;"
+              aria-label="Sign-in location"
+              data-kiosk-location-target="select"
+              data-action="change->kiosk-location#change">
+        <% Visit::LOCATIONS.each do |loc| %>
+          <option value="<%= loc %>"><%= loc.titleize %></option>
+        <% end %>
+      </select>
+      <%= link_to "Back", kiosk_root_path, class: "btn btn-sm btn-outline-secondary px-3" %>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm rounded-4 flex-grow-1 d-flex flex-column justify-content-center p-3">
+    <div data-barcode-scanner-target="status" class="alert alert-secondary py-2 px-3 small mb-2 text-center">
+      Starting camera...
+    </div>
+
+    <div class="kiosk-scanner-viewport kiosk-scanner-viewport-fit mb-3">
+      <video data-barcode-scanner-target="video" autoplay playsinline webkit-playsinline muted></video>
+      <div class="kiosk-barcode-guide"></div>
+    </div>
+
+    <div class="d-flex flex-wrap justify-content-center gap-2">
+      <button type="button"
+              data-barcode-scanner-target="startButton"
+              data-action="barcode-scanner#start"
+              class="btn btn-tccs-primary px-3">
+        Start Scanner
+      </button>
+      <button type="button"
+              data-barcode-scanner-target="stopButton"
+              data-action="barcode-scanner#stop"
+              class="btn btn-outline-danger px-3 d-none">
+        Stop Camera
+      </button>
+      <label class="btn btn-outline-primary px-3 mb-0">
+        Scan from Photo
+        <input type="file"
+               accept="image/*"
+               capture="environment"
+               class="d-none"
+               data-barcode-scanner-target="photoInput"
+               data-action="change->barcode-scanner#scanPhoto">
+      </label>
+      <button type="button"
+              class="btn btn-outline-secondary px-3"
+              data-bs-toggle="modal"
+              data-bs-target="#manualEntryModal">
+        Enter Manually
+      </button>
+    </div>
+  </div>
+
+  <!-- Manual Entry Modal (also holds form targets auto-submitted on barcode scan) -->
+  <div class="modal fade" id="manualEntryModal" tabindex="-1" aria-labelledby="manualEntryModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow rounded-4">
+        <div class="modal-header tccs-navbar text-white">
+          <h5 class="modal-title fw-bold" id="manualEntryModalLabel">Manual ID Entry</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4">
+          <%= form_with url: kiosk_check_ins_path, scope: :scan, method: :post, data: { turbo: false, barcode_scanner_target: "form" } do |f| %>
+            <%= f.hidden_field :location, value: "elementary", data: { kiosk_location_target: "input" } %>
+            <div class="row g-3">
+              <div class="col-12 col-sm-6">
+                <%= f.label :firstname, "First Name", class: "form-label fw-semibold" %>
+                <%= f.text_field :firstname, required: true, class: "form-control", placeholder: "e.g. Sarah", data: { barcode_scanner_target: "firstname" } %>
+              </div>
+              <div class="col-12 col-sm-6">
+                <%= f.label :lastname, "Last Name", class: "form-label fw-semibold" %>
+                <%= f.text_field :lastname, required: true, class: "form-control", placeholder: "e.g. Miller", data: { barcode_scanner_target: "lastname" } %>
+              </div>
+              <div class="col-12 col-sm-4">
+                <%= f.label :date_of_birth, "Date of Birth", class: "form-label fw-semibold" %>
+                <%= f.date_field :date_of_birth, class: "form-control", data: { barcode_scanner_target: "dob" } %>
+              </div>
+              <div class="col-8 col-sm-5">
+                <%= f.label :license_number, "ID / License #", class: "form-label fw-semibold" %>
+                <%= f.text_field :license_number, class: "form-control", placeholder: "Optional", data: { barcode_scanner_target: "licenseNumber" } %>
+              </div>
+              <div class="col-4 col-sm-3">
+                <%= f.label :license_state, "State", class: "form-label fw-semibold" %>
+                <%= f.text_field :license_state, maxlength: 2, class: "form-control text-uppercase", placeholder: "CA", data: { barcode_scanner_target: "licenseState" } %>
+              </div>
+            </div>
+
+            <div class="d-grid mt-4">
+              <%= f.submit "Continue Sign In", class: "btn btn-tccs-accent btn-lg fw-bold" %>
+            </div>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

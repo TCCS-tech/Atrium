@@ -1,0 +1,156 @@
+<% content_for :title, "Diagnostics & Test Tools — Atrium Admin" %>
+
+<div class="container py-4" style="max-width: 980px;">
+  <div class="mb-4">
+    <h1 class="h3 fw-bold tccs-navy mb-1">Admin Diagnostic &amp; Test Tools</h1>
+    <p class="text-muted small mb-0">
+      Test ID scanning, license photo cropping, and screening APIs safely without creating visitor or visit records.
+    </p>
+  </div>
+
+  <!-- Tool Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-md-6">
+      <div class="card border-0 shadow-sm rounded-4 h-100 p-4 d-flex flex-column justify-content-between">
+        <div>
+          <span class="badge bg-primary mb-2">Camera + ZXing WASM</span>
+          <h2 class="h5 fw-bold tccs-navy">ID Barcode Scanner Tester</h2>
+          <p class="text-muted small">
+            Scan the back of a driver's license (live or from photo) and inspect every parsed AAMVA field plus the raw barcode payload.
+          </p>
+        </div>
+        <div>
+          <%= link_to "Open ID Scanner Tester", admin_tools_id_scan_path, data: { turbo: false }, class: "btn btn-tccs-primary fw-semibold" %>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-md-6">
+      <div class="card border-0 shadow-sm rounded-4 h-100 p-4 d-flex flex-column justify-content-between">
+        <div>
+          <span class="badge bg-info text-dark mb-2">Active Adapter: <%= @adapters[:photo_cropper] %></span>
+          <h2 class="h5 fw-bold tccs-navy">License Photo Cropper Tester</h2>
+          <p class="text-muted small">
+            Capture or upload the front of an ID to preview the LLM face bounding box and libvips cropped headshot side-by-side.
+          </p>
+        </div>
+        <div>
+          <%= link_to "Open Photo Cropper Tester", admin_tools_photo_crop_path, data: { turbo: false }, class: "btn btn-tccs-primary fw-semibold" %>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dry-Run Screening Tester -->
+  <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <div>
+        <h2 class="h5 fw-bold tccs-navy mb-0">Screening Dry-Run (Blacklist + Sex Offender Registry)</h2>
+        <div class="small text-muted">Active registry adapter: <code><%= @adapters[:sex_offender] %></code></div>
+      </div>
+    </div>
+
+    <%= form_with url: admin_tools_screening_path, method: :post, data: { turbo: false }, class: "row g-2 align-items-end" do |f| %>
+      <div class="col-6 col-md-3">
+        <%= f.label :firstname, "First Name", class: "form-label small fw-semibold" %>
+        <%= f.text_field :firstname, value: @screening_input&.firstname, required: true, class: "form-control", placeholder: "e.g. Marcus" %>
+      </div>
+      <div class="col-6 col-md-3">
+        <%= f.label :lastname, "Last Name", class: "form-label small fw-semibold" %>
+        <%= f.text_field :lastname, value: @screening_input&.lastname, required: true, class: "form-control", placeholder: "e.g. Vance" %>
+      </div>
+      <div class="col-6 col-md-2">
+        <%= f.label :date_of_birth, "DOB (Optional)", class: "form-label small fw-semibold" %>
+        <%= f.date_field :date_of_birth, value: @screening_input&.date_of_birth, class: "form-control" %>
+      </div>
+      <div class="col-6 col-md-2">
+        <%= f.label :phone, "Phone (Optional)", class: "form-label small fw-semibold" %>
+        <%= f.telephone_field :phone, value: @screening_input&.phone, class: "form-control" %>
+      </div>
+      <div class="col-12 col-md-2 d-grid">
+        <%= f.submit "Run Check", class: "btn btn-tccs-accent fw-semibold" %>
+      </div>
+    <% end %>
+
+    <% if @screening_result %>
+      <div class="mt-3 alert <%= @screening_result.flagged? ? 'alert-danger' : 'alert-success' %> mb-0">
+        <div class="fw-bold mb-1">
+          <%= @screening_result.flagged? ? "FLAGGED (#{@screening_result.alert_reason.humanize})" : "CLEAR — No blacklist or sex offender matches" %>
+        </div>
+        <pre class="small mb-0 mt-2 bg-dark text-light p-3 rounded border"><%= JSON.pretty_generate({ alert_details: @screening_result.alert_details, sex_offender_raw_response: @screening_result.sex_offender_raw_response }) %></pre>
+      </div>
+    <% end %>
+  </div>
+
+  <!-- Environment & Adapter Summary -->
+  <div class="card border-0 shadow-sm rounded-4 p-4">
+    <h2 class="h6 text-uppercase text-muted fw-semibold mb-3">Runtime &amp; Integration Status</h2>
+    <div class="row g-3 small">
+      <div class="col-6 col-md-3">
+        <div class="text-muted">Rails Timezone</div>
+        <div class="fw-semibold"><%= Time.zone.name %></div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="text-muted">Postgres Timezone</div>
+        <div class="fw-semibold"><%= @pg_timezone %></div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="text-muted">Current Pacific Time</div>
+        <div class="fw-semibold"><%= Time.zone.now.strftime("%b %-d, %Y %-I:%M %p %Z") %></div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="text-muted">Environment</div>
+        <div class="fw-semibold text-capitalize"><%= Rails.env %></div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="text-muted">Photo Cropper</div>
+        <span class="badge bg-secondary"><%= @adapters[:photo_cropper] %></span>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="text-muted">Sex Offender API</div>
+        <span class="badge bg-secondary"><%= @adapters[:sex_offender] %></span>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="text-muted">SMS Gateway</div>
+        <span class="badge bg-secondary"><%= @adapters[:sms] %></span>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="text-muted">Badge Printer</div>
+        <span class="badge bg-secondary"><%= @adapters[:badge_printer] %></span>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="text-muted">Gemini API Key</div>
+        <code class="fw-semibold"><%= @api_keys[:gemini] %></code>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="text-muted">Offenders API Key</div>
+        <code class="fw-semibold"><%= @api_keys[:offenders] %></code>
+      </div>
+    </div>
+
+    <hr class="my-4">
+
+    <% pct = [ (@offenders_usage[:count].to_f / @offenders_usage[:free_limit] * 100).round, 100 ].min %>
+    <% bar_class = @offenders_usage[:count] > @offenders_usage[:free_limit] ? "bg-danger" : (@offenders_usage[:count] >= 40 ? "bg-warning" : "bg-success") %>
+    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2">
+      <div>
+        <span class="fw-semibold tccs-navy">Monthly Offenders.io API Usage (<%= @offenders_usage[:month_label] %>)</span>
+        <span class="text-muted small ms-1">(50 free/month, then $0.20/call)</span>
+      </div>
+      <div class="small">
+        <strong><%= @offenders_usage[:count] %></strong> / <%= @offenders_usage[:free_limit] %> free calls
+        &middot;
+        Est. overage:
+        <strong class="<%= @offenders_usage[:billable_calls] > 0 ? 'text-danger' : 'text-success' %>">
+          <%= number_to_currency(@offenders_usage[:estimated_cost]) %>
+        </strong>
+        <% if @offenders_usage[:billable_calls] > 0 %>
+          <span class="text-muted">(<%= @offenders_usage[:billable_calls] %> paid)</span>
+        <% end %>
+      </div>
+    </div>
+    <div class="progress" style="height: 10px;" role="progressbar" aria-valuenow="<%= pct %>" aria-valuemin="0" aria-valuemax="100">
+      <div class="progress-bar <%= bar_class %>" style="width: <%= pct %>%"></div>
+    </div>
+  </div>
+</div>

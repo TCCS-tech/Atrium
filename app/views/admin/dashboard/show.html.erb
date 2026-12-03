@@ -1,0 +1,219 @@
+<% content_for :title, "Admin Dashboard — Atrium" %>
+<%= turbo_stream_from "admin_visits" %>
+
+<div class="container-fluid px-3 px-lg-4 py-4" data-controller="json-modal offenders-modal">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <h1 class="h3 fw-bold tccs-navy mb-0">Front Desk Live Log</h1>
+      <p class="text-muted small mb-0">
+        Real-time visitor activity &middot; All times in Pacific (<%= Time.zone.now.strftime("%Z") %>)
+      </p>
+    </div>
+
+    <div class="d-flex gap-2">
+      <button type="button" class="btn btn-tccs-accent fw-semibold" data-bs-toggle="modal" data-bs-target="#smsBroadcastModal">
+        SMS On-Campus Visitors (<%= @on_campus_sms_ready_count %>)
+      </button>
+      <%= link_to "Open Kiosk", kiosk_root_path, class: "btn btn-outline-primary" %>
+    </div>
+  </div>
+
+  <!-- Summary Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <%= link_to admin_root_path(filter: "on_campus"), class: "text-decoration-none" do %>
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+          <div class="card-body">
+            <div class="text-muted small text-uppercase fw-semibold">On Campus Now</div>
+            <div class="display-6 fw-bold text-success"><%= @on_campus_count %></div>
+          </div>
+        </div>
+      <% end %>
+    </div>
+    <div class="col-6 col-md-3">
+      <%= link_to admin_root_path(filter: "pending"), class: "text-decoration-none" do %>
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+          <div class="card-body">
+            <div class="text-muted small text-uppercase fw-semibold">Pending Alerts</div>
+            <div class="display-6 fw-bold <%= @pending_alerts.any? ? 'text-danger' : 'text-secondary' %>"><%= @pending_alerts.count %></div>
+          </div>
+        </div>
+      <% end %>
+    </div>
+    <div class="col-6 col-md-3">
+      <%= link_to admin_root_path(filter: "today"), class: "text-decoration-none" do %>
+        <div class="card border-0 shadow-sm rounded-3 h-100">
+          <div class="card-body">
+            <div class="text-muted small text-uppercase fw-semibold">Visits Today</div>
+            <div class="display-6 fw-bold tccs-navy"><%= @today_total_count %></div>
+          </div>
+        </div>
+      <% end %>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm rounded-3 h-100">
+        <div class="card-body">
+          <div class="text-muted small text-uppercase fw-semibold">SMS-Ready On Campus</div>
+          <div class="display-6 fw-bold text-primary"><%= @on_campus_sms_ready_count %></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Pending Security Alerts -->
+  <div id="admin_pending_alerts" class="mb-4">
+    <% @pending_alerts.each do |alert_visit| %>
+      <%= render "admin/visits/alert_card", visit: alert_visit %>
+    <% end %>
+  </div>
+
+  <!-- Filters & Search -->
+  <div class="card border-0 shadow-sm rounded-4">
+    <div class="card-header bg-white border-bottom py-3 px-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <ul class="nav nav-pills">
+          <li class="nav-item">
+            <%= link_to "On Campus (#{@on_campus_count})", admin_root_path(filter: "on_campus", q: @query, user_type: @user_type),
+                  class: "nav-link #{@filter == 'on_campus' ? 'active bg-success' : ''}" %>
+          </li>
+          <li class="nav-item">
+            <%= link_to "Today", admin_root_path(filter: "today", q: @query, user_type: @user_type),
+                  class: "nav-link #{@filter == 'today' ? 'active' : ''}" %>
+          </li>
+          <li class="nav-item">
+            <%= link_to "Alerts", admin_root_path(filter: "pending", q: @query, user_type: @user_type),
+                  class: "nav-link #{@filter == 'pending' ? 'active bg-danger' : ''}" %>
+          </li>
+          <li class="nav-item">
+            <%= link_to "All History", admin_root_path(filter: "all", q: @query, user_type: @user_type),
+                  class: "nav-link #{@filter == 'all' ? 'active' : ''}" %>
+          </li>
+        </ul>
+
+        <%= form_with url: admin_root_path, method: :get, class: "d-flex flex-wrap gap-2" do |f| %>
+          <%= hidden_field_tag :filter, @filter %>
+          <%= f.text_field :q, value: @query, class: "form-control", placeholder: "Search visitor, company, phone..." %>
+          <%= f.select :user_type,
+                options_for_select([ [ "All Types", "" ] ] + User::USER_TYPES.map { |t| [ t.titleize, t ] }, @user_type),
+                {},
+                class: "form-select", style: "width: auto;" %>
+          <%= f.select :location,
+                options_for_select([ [ "All Locations", "" ] ] + Visit::LOCATIONS.map { |l| [ l.titleize, l ] }, @location),
+                {},
+                class: "form-select", style: "width: auto;" %>
+          <%= f.submit "Filter", class: "btn btn-tccs-primary" %>
+        <% end %>
+      </div>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-4">Visitor</th>
+            <th>Type / Company</th>
+            <th>Location</th>
+            <th>Status</th>
+            <th>Checked In (PT)</th>
+            <th>Checked Out (PT)</th>
+            <th class="text-end pe-4">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="admin_visits_list">
+          <% @visits.each do |visit| %>
+            <%= render "admin/visits/visit_row", visit: visit %>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Screening JSON Review Modal -->
+  <div class="modal fade" tabindex="-1" aria-hidden="true" data-json-modal-target="modal">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow rounded-4">
+        <div class="modal-header tccs-navbar text-white">
+          <div>
+            <h5 class="modal-title fw-bold mb-0" data-json-modal-target="title">Screening Response JSON</h5>
+            <div class="small text-white-50" data-json-modal-target="subtitle"></div>
+          </div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-0 bg-dark">
+          <pre class="text-light p-4 mb-0 small" style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; white-space: pre-wrap; word-break: break-word;" data-json-modal-target="body">{}</pre>
+        </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-primary" data-json-modal-target="copyBtn" data-action="json-modal#copy">Copy JSON</button>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <!-- Friendly Offender Records Modal -->
+  <div class="modal fade" tabindex="-1" aria-hidden="true" data-offenders-modal-target="modal">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow rounded-4">
+        <div class="modal-header tccs-navbar text-white">
+          <div>
+            <h5 class="modal-title fw-bold mb-0" data-offenders-modal-target="title">Offender Registry Records</h5>
+            <div class="small text-white-50" data-offenders-modal-target="subtitle"></div>
+          </div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Photo</th>
+                  <th>Name / Record</th>
+                  <th>DOB</th>
+                  <th>Risk Level</th>
+                  <th>Predator</th>
+                  <th>Crime</th>
+                </tr>
+              </thead>
+              <tbody data-offenders-modal-target="tbody"></tbody>
+            </table>
+          </div>
+          <div class="p-4 text-center text-muted d-none" data-offenders-modal-target="empty">
+            No offender records found in response.
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Mass SMS Modal -->
+<div class="modal fade" id="smsBroadcastModal" tabindex="-1" aria-labelledby="smsBroadcastModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow rounded-4">
+      <%= form_with url: admin_sms_broadcasts_path, method: :post do |f| %>
+        <div class="modal-header tccs-navbar text-white">
+          <h5 class="modal-title fw-bold" id="smsBroadcastModalLabel">SMS All On-Campus Visitors</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body p-4">
+          <p class="small text-muted mb-3">
+            This message will be sent via SMS to <strong><%= @on_campus_sms_ready_count %></strong> currently checked-in visitor(s) with a mobile phone number on file.
+          </p>
+          <div class="mb-3">
+            <%= f.label :message, "Alert Message", class: "form-label fw-semibold" %>
+            <%= f.text_area :message, rows: 4, required: true, maxlength: 1600,
+                  class: "form-control",
+                  placeholder: "e.g. TCCS Alert: Please report to the front office immediately." %>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <%= f.submit "Send SMS Broadcast", class: "btn btn-tccs-accent fw-semibold" %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</div>

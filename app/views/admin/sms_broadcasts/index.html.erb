@@ -1,0 +1,53 @@
+<% content_for :title, "SMS Broadcast Log — Atrium Admin" %>
+
+<div class="container py-4" style="max-width: 960px;">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 fw-bold tccs-navy mb-0">On-Campus SMS Broadcasts</h1>
+      <p class="text-muted small mb-0">Currently <%= @on_campus_sms_ready_count %> on-campus visitor(s) with phone numbers.</p>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+    <h2 class="h5 fw-bold tccs-navy mb-3">Send New SMS to All On-Campus Visitors</h2>
+    <%= form_with url: admin_sms_broadcasts_path, method: :post do |f| %>
+      <div class="mb-3">
+        <%= f.text_area :message, rows: 3, required: true, class: "form-control", placeholder: "Enter campus alert message..." %>
+      </div>
+      <%= f.submit "Send to #{@on_campus_sms_ready_count} Visitor(s)", class: "btn btn-tccs-accent fw-semibold" %>
+    <% end %>
+  </div>
+
+  <div class="card border-0 shadow-sm rounded-4">
+    <div class="card-header bg-white py-3 px-4">
+      <h2 class="h5 fw-bold tccs-navy mb-0">Broadcast History</h2>
+    </div>
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-4">Sent At (PT)</th>
+            <th>Sent By</th>
+            <th>Recipients</th>
+            <th>Status</th>
+            <th>Message</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @broadcasts.each do |b| %>
+            <tr>
+              <td class="ps-4 small"><%= b.sent_at.strftime("%b %-d, %Y %-I:%M %p %Z") %></td>
+              <td class="small fw-semibold"><%= b.sender.full_name %></td>
+              <td><span class="badge bg-primary"><%= b.recipient_count %></span></td>
+              <td><span class="badge bg-success text-capitalize"><%= b.status %></span></td>
+              <td class="small"><%= b.message %></td>
+            </tr>
+          <% end %>
+          <% if @broadcasts.empty? %>
+            <tr><td colspan="5" class="text-center text-muted py-4">No SMS broadcasts sent yet.</td></tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

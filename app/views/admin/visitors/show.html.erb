@@ -1,0 +1,118 @@
+<% content_for :title, "#{@visitor.full_name} — Atrium Admin" %>
+
+<div class="container py-4" style="max-width: 960px;">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 fw-bold tccs-navy mb-0"><%= @visitor.full_name %></h1>
+      <span class="badge bg-light text-dark border text-capitalize me-1"><%= @visitor.user_type %></span>
+      <span class="badge bg-secondary text-uppercase"><%= @visitor.role %></span>
+    </div>
+    <div class="d-flex gap-2">
+      <%= link_to "Edit Profile", edit_admin_visitor_path(@visitor), class: "btn btn-tccs-primary" %>
+      <% unless @visitor == current_user %>
+        <%= button_to "Delete",
+              admin_visitor_path(@visitor),
+              method: :delete,
+              class: "btn btn-outline-danger",
+              data: { turbo_confirm: "Delete #{@visitor.full_name} and all of their visit records and photos? This cannot be undone." } %>
+      <% end %>
+      <%= link_to "Back to Directory", admin_visitors_path, class: "btn btn-outline-secondary" %>
+    </div>
+  </div>
+
+  <div class="row g-4 mb-4">
+    <div class="col-12 col-md-4">
+      <div class="card border-0 shadow-sm rounded-4 p-4 text-center h-100">
+        <% if @visitor.badge_photo.attached? %>
+          <%= image_tag @visitor.badge_photo, class: "visitor-avatar-lg mx-auto mb-3", alt: @visitor.full_name %>
+        <% else %>
+          <div class="visitor-avatar-lg mx-auto mb-3 d-flex align-items-center justify-content-center bg-light tccs-navy fw-bold fs-1">
+            <%= @visitor.firstname.first %><%= @visitor.lastname.first %>
+          </div>
+        <% end %>
+        <div class="small fw-semibold text-dark mb-1">Cropped Badge Headshot</div>
+        <% if @visitor.license_front_image.attached? %>
+          <div class="mt-2">
+            <%= button_to "Re-crop Headshot",
+                  admin_visitor_badge_photo_path(@visitor),
+                  method: :post,
+                  class: "btn btn-sm btn-outline-primary" %>
+          </div>
+        <% end %>
+      </div>
+    </div>
+
+    <div class="col-12 col-md-4">
+      <div class="card border-0 shadow-sm rounded-4 p-4 text-center h-100">
+        <% if @visitor.license_front_image.attached? %>
+          <%= link_to rails_blob_path(@visitor.license_front_image, disposition: "inline"), target: "_blank" do %>
+            <%= image_tag @visitor.license_front_image, class: "img-fluid rounded-3 border mb-3", style: "max-height: 150px; object-fit: contain;", alt: "Front of ID for #{@visitor.full_name}" %>
+          <% end %>
+          <div class="small fw-semibold text-dark">Original Front License Scan</div>
+          <div class="small text-muted">Click image to view full size</div>
+        <% else %>
+          <div class="d-flex align-items-center justify-content-center bg-light rounded-3 border text-muted mb-3" style="height: 120px;">
+            No ID scan on file
+          </div>
+          <div class="small text-muted">Original Front License Scan</div>
+        <% end %>
+      </div>
+    </div>
+
+    <div class="col-12 col-md-4">
+      <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+        <h2 class="h6 text-uppercase text-muted fw-semibold mb-3">Profile Details</h2>
+        <dl class="row mb-0 small">
+          <dt class="col-sm-5 text-muted">Phone</dt>
+          <dd class="col-sm-7"><%= @visitor.phone.presence || "—" %></dd>
+
+          <dt class="col-sm-5 text-muted">Email</dt>
+          <dd class="col-sm-7 text-break"><%= @visitor.email.presence || "—" %></dd>
+
+          <dt class="col-sm-5 text-muted">Company</dt>
+          <dd class="col-sm-7"><%= @visitor.company.presence || "—" %></dd>
+
+          <dt class="col-sm-5 text-muted">Date of Birth</dt>
+          <dd class="col-sm-7"><%= @visitor.date_of_birth&.strftime("%b %-d, %Y") || "—" %></dd>
+
+          <dt class="col-sm-5 text-muted">ID On File</dt>
+          <dd class="col-sm-7"><%= @visitor.license_number_digest.present? ? "Yes (#{@visitor.license_state || 'US'})" : "No" %></dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm rounded-4">
+    <div class="card-header bg-white py-3 px-4">
+      <h2 class="h5 fw-bold tccs-navy mb-0">Visit History</h2>
+    </div>
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-4">Status</th>
+            <th>Location</th>
+            <th>Checked In (PT)</th>
+            <th>Checked Out (PT)</th>
+            <th>Notes / Alert</th>
+            <th class="text-end pe-4">Badge</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @visits.each do |visit| %>
+            <tr>
+              <td class="ps-4"><span class="badge bg-secondary text-capitalize"><%= visit.status.humanize %></span></td>
+              <td class="small text-capitalize"><%= visit.location.presence || "—" %></td>
+              <td class="small"><%= (visit.checked_in_at || visit.created_at).strftime("%b %-d, %Y %-I:%M %p") %></td>
+              <td class="small"><%= visit.checked_out_at ? visit.checked_out_at.strftime("%b %-d, %Y %-I:%M %p") : "—" %></td>
+              <td class="small text-muted"><%= [ visit.alert_reason&.humanize, visit.override_note ].compact_blank.join(" — ").presence || "—" %></td>
+              <td class="text-end pe-4">
+                <%= link_to "Reprint", visit_badge_path(visit, auto_print: 1), target: "_blank", class: "btn btn-sm btn-outline-primary" %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,9 @@
+production:
+  auto_checkout_visitors:
+    class: AutoCheckoutJob
+    schedule: every day at 6pm
+
+development:
+  auto_checkout_visitors:
+    class: AutoCheckoutJob
+    schedule: every day at 6pm

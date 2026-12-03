@@ -1,0 +1,37 @@
+<%= form_with model: [ :admin, @entry ] do |f| %>
+  <% if @entry.errors.any? %>
+    <div class="alert alert-danger">
+      <ul class="mb-0">
+        <% @entry.errors.full_messages.each do |msg| %><li><%= msg %></li><% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <div class="row g-3">
+    <div class="col-md-6">
+      <%= f.label :firstname, "First Name *", class: "form-label fw-semibold" %>
+      <%= f.text_field :firstname, required: true, class: "form-control" %>
+    </div>
+    <div class="col-md-6">
+      <%= f.label :lastname, "Last Name *", class: "form-label fw-semibold" %>
+      <%= f.text_field :lastname, required: true, class: "form-control" %>
+    </div>
+    <div class="col-md-6">
+      <%= f.label :date_of_birth, "Date of Birth (Optional)", class: "form-label fw-semibold" %>
+      <%= f.date_field :date_of_birth, class: "form-control" %>
+    </div>
+    <div class="col-md-6">
+      <%= f.label :phone, "Phone (Optional)", class: "form-label fw-semibold" %>
+      <%= f.telephone_field :phone, class: "form-control", placeholder: "(760) 555-0199" %>
+    </div>
+    <div class="col-12">
+      <%= f.label :notes, "Front Desk Notes (Optional)", class: "form-label fw-semibold" %>
+      <%= f.text_area :notes, rows: 3, class: "form-control", placeholder: "Instructions for front desk staff if this person attempts to sign in..." %>
+    </div>
+  </div>
+
+  <div class="mt-4 d-flex justify-content-end gap-2">
+    <%= link_to "Cancel", admin_blacklist_entries_path, class: "btn btn-outline-secondary" %>
+    <%= f.submit class: "btn btn-tccs-accent px-4 fw-semibold" %>
+  </div>
+<% end %>

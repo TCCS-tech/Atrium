@@ -1,0 +1,39 @@
+<% content_for :title, "Sign In — Atrium" %>
+
+<div class="min-vh-100 d-flex align-items-center justify-content-center py-5 px-3 tccs-auth-bg">
+  <div class="card shadow-lg border-0 rounded-4" style="max-width: 440px; width: 100%;">
+    <div class="card-body p-4 p-md-5 text-center">
+      <%= image_tag "tccs-logo.png", class: "mb-3", style: "height: 84px; width: auto;", alt: "Tri-City Christian School" %>
+      <h1 class="h3 fw-bold tccs-navy mb-1">Atrium</h1>
+      <p class="text-muted mb-4">Tri-City Christian School Visitor Management</p>
+
+      <% if ENV["GOOGLE_CLIENT_ID"].present? %>
+        <%= button_to "/auth/google_oauth2",
+              method: :post,
+              data: { turbo: false },
+              class: "btn btn-tccs-primary btn-lg w-100 d-flex align-items-center justify-content-center gap-2 py-3 mb-3" do %>
+          <span>Sign in with Google (@<%= ENV.fetch("ALLOWED_GOOGLE_DOMAIN", "tccs.org") %>)</span>
+        <% end %>
+      <% else %>
+        <div class="alert alert-info text-start small mb-3">
+          <strong>Google SSO ready:</strong> Set <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> in your environment to enable Google OAuth.
+        </div>
+      <% end %>
+
+      <% if Rails.env.development? || Rails.env.test? %>
+        <hr class="my-4">
+        <p class="text-uppercase text-muted small fw-semibold mb-3">Development Quick Sign-In</p>
+        <div class="d-grid gap-2">
+          <%= button_to "Sign in as Front Desk Admin",
+                dev_login_path(role: "admin"),
+                method: :post,
+                class: "btn btn-outline-primary py-2 fw-semibold" %>
+          <%= button_to "Sign in as Lobby Kiosk (User)",
+                dev_login_path(role: "user"),
+                method: :post,
+                class: "btn btn-outline-secondary py-2 fw-semibold" %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</div>

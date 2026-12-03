@@ -1,0 +1,89 @@
+<% if visit.pending_review? %>
+  <div class="kiosk-alert-screen d-flex flex-column align-items-center justify-content-center text-center p-4"
+       data-controller="alert-sound">
+    <div class="container" style="max-width: 680px;">
+      <div class="display-1 fw-bold mb-3">&#9888;</div>
+      <h1 class="display-4 fw-bold mb-3">PLEASE WAIT FOR AN ADMINISTRATOR</h1>
+      <p class="fs-4 mb-4">
+        Your sign-in requires front desk verification before entering campus.
+        Please remain at the front desk; an administrator has been notified.
+      </p>
+
+      <div class="card bg-dark bg-opacity-25 border-white border-opacity-25 text-white rounded-4 p-3 mb-4">
+        <div class="fw-semibold fs-5"><%= visit.visitor.full_name %></div>
+        <div class="small opacity-75">Waiting for live front desk review...</div>
+      </div>
+
+      <button type="button" data-action="alert-sound#toggleMute" class="btn btn-outline-light btn-sm">
+        Mute Alert Sound
+      </button>
+    </div>
+  </div>
+
+<% elsif visit.checked_in? %>
+  <div class="container py-5" style="max-width: 640px;">
+    <div class="card border-0 shadow-lg rounded-4 text-center p-4 p-md-5 bg-white">
+      <div class="rounded-circle bg-success bg-opacity-10 text-success d-inline-flex align-items-center justify-content-center mx-auto mb-3"
+           style="width: 80px; height: 80px;">
+        <span class="display-5 fw-bold">&#10003;</span>
+      </div>
+
+      <h1 class="h2 fw-bold text-success mb-2">You're Signed In!</h1>
+      <p class="lead text-muted mb-4">Welcome to Tri-City Christian School, <strong><%= visit.visitor.full_name %></strong>.</p>
+
+      <% if visit.visitor.badge_photo.attached? %>
+        <div class="mb-3">
+          <%= image_tag visit.visitor.badge_photo, class: "visitor-avatar-lg shadow-sm", alt: visit.visitor.full_name %>
+        </div>
+      <% end %>
+
+      <div class="bg-light rounded-3 p-3 mb-4 text-start small">
+        <div class="d-flex justify-content-between py-1 border-bottom">
+          <span class="text-muted">Visitor Type</span>
+          <span class="fw-semibold text-capitalize"><%= visit.visitor.user_type %></span>
+        </div>
+        <% if visit.location.present? %>
+          <div class="d-flex justify-content-between py-1 border-bottom">
+            <span class="text-muted">Location</span>
+            <span class="fw-semibold text-capitalize"><%= visit.location %></span>
+          </div>
+        <% end %>
+        <% if visit.visitor.company.present? %>
+          <div class="d-flex justify-content-between py-1 border-bottom">
+            <span class="text-muted">Company</span>
+            <span class="fw-semibold"><%= visit.visitor.company %></span>
+          </div>
+        <% end %>
+        <div class="d-flex justify-content-between py-1">
+          <span class="text-muted">Checked In (Pacific)</span>
+          <span class="fw-semibold"><%= visit.checked_in_at&.strftime("%b %-d, %Y at %-I:%M %p %Z") %></span>
+        </div>
+      </div>
+
+      <div class="d-grid gap-3">
+        <%= link_to "Print Visitor Badge",
+              visit_badge_path(visit, auto_print: 1),
+              target: "_blank",
+              class: "btn btn-tccs-primary btn-lg py-3 fw-bold" %>
+        <%= link_to "Done — Return to Kiosk",
+              kiosk_root_path,
+              class: "btn btn-outline-secondary btn-lg" %>
+      </div>
+    </div>
+  </div>
+
+<% elsif visit.denied? %>
+  <div class="container py-5" style="max-width: 640px;">
+    <div class="card border-danger shadow rounded-4 text-center p-4 p-md-5 bg-white">
+      <h1 class="h2 fw-bold text-danger mb-3">Check-In Not Approved</h1>
+      <p class="lead text-muted mb-4">Please speak with the front office staff for assistance.</p>
+      <%= link_to "Return to Kiosk", kiosk_root_path, class: "btn btn-outline-secondary btn-lg" %>
+    </div>
+  </div>
+
+<% else %>
+  <div class="container py-5 text-center">
+    <h1 class="h3 fw-bold tccs-navy mb-3">Visit Completed</h1>
+    <%= link_to "Return to Kiosk", kiosk_root_path, class: "btn btn-tccs-primary btn-lg" %>
+  </div>
+<% end %>

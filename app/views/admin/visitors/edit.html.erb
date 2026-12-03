@@ -1,0 +1,61 @@
+<% content_for :title, "Edit #{@visitor.full_name} — Atrium Admin" %>
+
+<div class="container py-4" style="max-width: 720px;">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 fw-bold tccs-navy mb-0">Edit Visitor / User</h1>
+    <%= link_to "Cancel", admin_visitor_path(@visitor), class: "btn btn-outline-secondary" %>
+  </div>
+
+  <div class="card border-0 shadow-sm rounded-4 p-4">
+    <%= form_with model: @visitor, url: admin_visitor_path(@visitor), method: :patch do |f| %>
+      <% if @visitor.errors.any? %>
+        <div class="alert alert-danger">
+          <ul class="mb-0">
+            <% @visitor.errors.full_messages.each do |msg| %><li><%= msg %></li><% end %>
+          </ul>
+        </div>
+      <% end %>
+
+      <div class="row g-3">
+        <div class="col-md-6">
+          <%= f.label :firstname, "First Name", class: "form-label fw-semibold" %>
+          <%= f.text_field :firstname, required: true, class: "form-control" %>
+        </div>
+        <div class="col-md-6">
+          <%= f.label :lastname, "Last Name", class: "form-label fw-semibold" %>
+          <%= f.text_field :lastname, required: true, class: "form-control" %>
+        </div>
+        <div class="col-md-6">
+          <%= f.label :phone, "Phone", class: "form-label fw-semibold" %>
+          <%= f.telephone_field :phone, class: "form-control" %>
+        </div>
+        <div class="col-md-6">
+          <%= f.label :email, "Email", class: "form-label fw-semibold" %>
+          <%= f.email_field :email, class: "form-control" %>
+        </div>
+        <div class="col-md-6">
+          <%= f.label :company, "Company", class: "form-label fw-semibold" %>
+          <%= f.text_field :company, class: "form-control" %>
+        </div>
+        <div class="col-md-6">
+          <%= f.label :date_of_birth, "Date of Birth", class: "form-label fw-semibold" %>
+          <%= f.date_field :date_of_birth, class: "form-control" %>
+        </div>
+        <div class="col-md-6">
+          <%= f.label :user_type, "User Type", class: "form-label fw-semibold" %>
+          <%= f.select :user_type, User::USER_TYPES.map { |t| [ t.titleize, t ] }, {}, class: "form-select" %>
+        </div>
+        <div class="col-md-6">
+          <%= f.label :role, "App Role", class: "form-label fw-semibold" %>
+          <%= f.select :role, User::ROLES.map { |r| [ r.titleize, r ] }, {}, class: "form-select" %>
+          <div class="form-text">Only Admin can access Admin pages; User can access the Kiosk.</div>
+        </div>
+      </div>
+
+      <div class="mt-4 d-flex justify-content-end gap-2">
+        <%= link_to "Cancel", admin_visitor_path(@visitor), class: "btn btn-outline-secondary" %>
+        <%= f.submit "Save Changes", class: "btn btn-tccs-primary px-4" %>
+      </div>
+    <% end %>
+  </div>
+</div>

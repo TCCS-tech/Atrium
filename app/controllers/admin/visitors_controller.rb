@@ -1,0 +1,54 @@
+module Admin
+  class VisitorsController < BaseController
+    before_action :set_visitor, only: %i[show edit update destroy]
+
+    def index
+      @query = params[:q].to_s.strip
+      @user_type = params[:user_type].presence
+      @role = params[:role].presence
+
+      scope = User.order(:lastname, :firstname)
+      scope = scope.search(@query) if @query.present?
+      scope = scope.where(user_type: @user_type) if @user_type.present? && User::USER_TYPES.include?(@user_type)
+      scope = scope.where(role: @role) if @role.present? && User::ROLES.include?(@role)
+
+      @visitors = scope.limit(200)
+    end
+
+    def show
+      @visits = @visitor.visits.recent.limit(50)
+    end
+
+    def edit
+    end
+
+    def update
+      if @visitor.update(visitor_params)
+        redirect_to admin_visitor_path(@visitor), notice: "Visitor profile updated."
+      else
+        render :edit, status: :unprocessable_entity
+      end
+    end
+
+    def destroy
+      if @visitor == current_user
+        redirect_to admin_visitor_path(@visitor), alert: "You cannot delete your own account."
+        return
+      end
+
+      name = @visitor.full_name
+      @visitor.destroy!
+      redirect_to admin_visitors_path, notice: "Deleted #{name} and all associated records."
+    end
+
+    private
+
+    def set_visitor
+      @visitor = User.find(params[:id])
+    end
+
+    def visitor_params
+      params.expect(user: [ :firstname, :lastname, :phone, :email, :company, :user_type, :role, :date_of_birth ])
+    end
+  end
+end

@@ -1,0 +1,80 @@
+<% content_for :title, "Visitor Sign Out — Atrium" %>
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+
+<div class="container py-4" style="max-width: 760px;">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 fw-bold tccs-navy mb-0">Visitor Sign Out</h1>
+    <%= link_to "Back to Kiosk", kiosk_root_path, class: "btn btn-outline-secondary" %>
+  </div>
+
+  <div class="card border-0 shadow-sm rounded-4 mb-4" data-controller="barcode-scanner">
+    <div class="card-body p-4">
+      <h2 class="h5 fw-bold tccs-navy mb-2">Scan Your ID to Sign Out</h2>
+      <div data-barcode-scanner-target="status" class="alert alert-secondary py-2 small mb-3">
+        Tap <strong>Start ID Scanner</strong> or select your name from the list below.
+      </div>
+
+      <div class="kiosk-scanner-viewport mb-3">
+        <video data-barcode-scanner-target="video" autoplay playsinline webkit-playsinline muted></video>
+        <div class="kiosk-barcode-guide"></div>
+      </div>
+
+      <div class="d-flex flex-wrap justify-content-center gap-2">
+        <button type="button" data-barcode-scanner-target="startButton" data-action="barcode-scanner#start" class="btn btn-tccs-primary">
+          Start ID Scanner
+        </button>
+        <button type="button" data-barcode-scanner-target="stopButton" data-action="barcode-scanner#stop" class="btn btn-outline-danger d-none">
+          Stop Camera
+        </button>
+        <label class="btn btn-outline-primary mb-0">
+          Scan from Photo
+          <input type="file"
+                 accept="image/*"
+                 capture="environment"
+                 class="d-none"
+                 data-barcode-scanner-target="photoInput"
+                 data-action="change->barcode-scanner#scanPhoto">
+        </label>
+      </div>
+
+      <%= form_with url: kiosk_check_outs_path, scope: :scan, method: :post, class: "d-none", data: { barcode_scanner_target: "form" } do |f| %>
+        <%= f.hidden_field :firstname, data: { barcode_scanner_target: "firstname" } %>
+        <%= f.hidden_field :lastname, data: { barcode_scanner_target: "lastname" } %>
+        <%= f.hidden_field :date_of_birth, data: { barcode_scanner_target: "dob" } %>
+        <%= f.hidden_field :license_number, data: { barcode_scanner_target: "licenseNumber" } %>
+        <%= f.hidden_field :license_state, data: { barcode_scanner_target: "licenseState" } %>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm rounded-4">
+    <div class="card-body p-4">
+      <h2 class="h5 fw-bold tccs-navy mb-3">Or Tap Your Name to Sign Out</h2>
+      <% if @active_visits.any? %>
+        <div class="list-group list-group-flush">
+          <% @active_visits.each do |visit| %>
+            <div class="list-group-item d-flex justify-content-between align-items-center py-3 px-0">
+              <div>
+                <div class="fw-bold fs-5"><%= visit.visitor.full_name %></div>
+                <div class="small text-muted">
+                  Signed in at <%= visit.checked_in_at&.strftime("%-I:%M %p") %>
+                  <% if visit.visitor.company.present? %>
+                    &middot; <%= visit.visitor.company %>
+                  <% end %>
+                </div>
+              </div>
+              <%= button_to "Sign Out",
+                    kiosk_check_outs_path(visit_id: visit.id),
+                    method: :post,
+                    class: "btn btn-tccs-accent px-4 py-2 fw-semibold" %>
+            </div>
+          <% end %>
+        </div>
+      <% else %>
+        <p class="text-muted mb-0">No visitors are currently signed in.</p>
+      <% end %>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,247 @@
+/* Tri-City Christian School (TCCS) Brand Palette: Navy, Red, White */
+:root {
+  --tccs-navy: #0c2340;
+  --tccs-navy-dark: #071629;
+  --tccs-red: #b31b1b;
+  --tccs-red-hover: #911414;
+  --tccs-gold: #c8a24b;
+  --tccs-surface: #f4f6f9;
+}
+
+body {
+  background-color: var(--tccs-surface);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.tccs-navy {
+  color: var(--tccs-navy);
+}
+
+.tccs-navbar {
+  background: linear-gradient(90deg, var(--tccs-navy-dark) 0%, var(--tccs-navy) 100%);
+  border-bottom: 3px solid var(--tccs-red);
+}
+
+.tccs-auth-bg {
+  background: linear-gradient(135deg, var(--tccs-navy-dark) 0%, var(--tccs-navy) 60%, #16375f 100%);
+}
+
+.tccs-crest {
+  width: 72px;
+  height: 72px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, var(--tccs-navy) 0%, var(--tccs-red) 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: 0.04em;
+  box-shadow: 0 8px 20px rgba(12, 35, 64, 0.25);
+}
+
+.tccs-crest-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.2rem 0.5rem;
+  border-radius: 6px;
+  background-color: var(--tccs-red);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+.btn-tccs-primary {
+  background-color: var(--tccs-navy);
+  border-color: var(--tccs-navy);
+  color: #fff;
+}
+
+.btn-tccs-primary:hover,
+.btn-tccs-primary:focus {
+  background-color: var(--tccs-navy-dark);
+  border-color: var(--tccs-navy-dark);
+  color: #fff;
+}
+
+.btn-tccs-accent {
+  background-color: var(--tccs-red);
+  border-color: var(--tccs-red);
+  color: #fff;
+}
+
+.btn-tccs-accent:hover,
+.btn-tccs-accent:focus {
+  background-color: var(--tccs-red-hover);
+  border-color: var(--tccs-red-hover);
+  color: #fff;
+}
+
+/* Kiosk Touch-First Styles */
+.kiosk-action-card {
+  min-height: 220px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  cursor: pointer;
+}
+
+.kiosk-action-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 1rem 2rem rgba(12, 35, 64, 0.15) !important;
+}
+
+.kiosk-fit-screen {
+  min-height: calc(100dvh - 60px);
+}
+
+.kiosk-scanner-viewport {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  aspect-ratio: 4 / 3;
+  background: #0b1220;
+  border-radius: 1rem;
+  overflow: hidden;
+  margin: 0 auto;
+}
+
+.kiosk-scanner-viewport-fit {
+  max-height: 52dvh;
+}
+
+.kiosk-scanner-viewport video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.kiosk-scanner-guide {
+  position: absolute;
+  inset: 20% 10%;
+  border: 3px dashed rgba(255, 255, 255, 0.85);
+  border-radius: 0.75rem;
+  pointer-events: none;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+}
+
+/* Tight horizontal target window matching PDF417 barcode aspect ratio */
+.kiosk-barcode-guide {
+  position: absolute;
+  inset: 30% 6%;
+  border: 3px solid rgba(255, 255, 255, 0.92);
+  border-radius: 0.65rem;
+  pointer-events: none;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.48);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 0.35rem;
+}
+
+.kiosk-barcode-guide::after {
+  content: "ALIGN BARCODE HERE";
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+/* Full-screen Red Security Alert for Flagged Visitors */
+.kiosk-alert-screen {
+  min-height: calc(100vh - 58px);
+  background: linear-gradient(180deg, #b31b1b 0%, #8a0f0f 100%);
+  color: #fff;
+  animation: alertPulse 2s infinite;
+}
+
+@keyframes alertPulse {
+  0%, 100% {
+    background-color: #b31b1b;
+  }
+  50% {
+    background-color: #d62828;
+  }
+}
+
+/* Visitor Avatar Thumbnails */
+.visitor-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #dee2e6;
+}
+
+.visitor-avatar-lg {
+  width: 120px;
+  height: 120px;
+  border-radius: 14px;
+  object-fit: cover;
+  border: 3px solid var(--tccs-navy);
+}
+
+.visitor-avatar-placeholder {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--tccs-navy);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+/* Brother QL 62mm x 100mm Visitor Badge Print Layout */
+.visitor-badge-card {
+  width: 3.9in;
+  min-height: 2.4in;
+  background: #fff;
+  border: 2px solid var(--tccs-navy);
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 0 auto;
+}
+
+.visitor-badge-header {
+  background: var(--tccs-navy);
+  color: #fff;
+  padding: 0.45rem 0.75rem;
+  border-bottom: 4px solid var(--tccs-red);
+}
+
+.visitor-badge-photo {
+  width: 1.05in;
+  height: 1.25in;
+  object-fit: cover;
+  border: 2px solid var(--tccs-navy);
+  border-radius: 6px;
+}
+
+@media print {
+  @page {
+    size: 100mm 62mm;
+    margin: 0;
+  }
+
+  body {
+    background: #fff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .visitor-badge-card {
+    width: 100mm;
+    height: 62mm;
+    border: none;
+    border-radius: 0;
+    box-shadow: none !important;
+    margin: 0;
+  }
+
+  .visitor-badge-header {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

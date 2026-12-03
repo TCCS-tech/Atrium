@@ -1,0 +1,6 @@
+<% content_for :title, "Sign-In Status — Atrium" %>
+<%= turbo_stream_from "kiosk_visit_#{@visit.id}" %>
+
+<div id="kiosk_visit_status">
+  <%= render "kiosk/visits/status", visit: @visit %>
+</div>

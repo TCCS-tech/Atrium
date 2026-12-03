@@ -1,0 +1,41 @@
+Rails.application.routes.draw do
+  get "up" => "rails/health#show", as: :rails_health_check
+
+  root "sessions#new"
+
+  resource :session, only: %i[new destroy]
+  match "/auth/:provider/callback", to: "sessions#google_auth", via: %i[get post]
+  get "/auth/failure", to: "sessions#failure"
+  post "/dev_login", to: "sessions#dev_login", as: :dev_login
+
+  namespace :kiosk do
+    root "home#show"
+    resources :check_ins, only: %i[new create]
+    resources :registrations, only: %i[new create]
+    resources :visits, only: %i[show]
+    resources :check_outs, only: %i[new create]
+  end
+
+  resources :visits, only: [] do
+    resource :badge, only: %i[show], module: :visits
+  end
+
+  namespace :admin do
+    root "dashboard#show"
+    resources :visits, only: %i[index show] do
+      resource :override, only: %i[create], module: :visits
+      resource :denial, only: %i[create], module: :visits
+      resource :checkout, only: %i[create], module: :visits
+    end
+    resources :visitors, only: %i[index show edit update destroy] do
+      resource :badge_photo, only: %i[create], module: :visitors
+    end
+    resources :blacklist_entries
+    resources :sms_broadcasts, only: %i[index create]
+    resource :tools, only: %i[show] do
+      resource :id_scan, only: %i[show], module: :tools
+      resource :photo_crop, only: %i[show create], module: :tools
+      resource :screening, only: %i[create], module: :tools
+    end
+  end
+end

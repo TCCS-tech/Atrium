@@ -1,0 +1,39 @@
+module Kiosk
+  class CheckInsController < BaseController
+    def new
+    end
+
+    def create
+      scan = scan_params
+      visitor = User.find_from_scan(
+        license_number: scan[:license_number],
+        license_state: scan[:license_state],
+        firstname: scan[:firstname],
+        lastname: scan[:lastname],
+        date_of_birth: parse_date(scan[:date_of_birth])
+      )
+
+      if visitor
+        visit = Visit::CheckIn.perform!(visitor, location: scan[:location])
+        redirect_to kiosk_visit_path(visit)
+      else
+        session[:pending_scan] = scan.to_h
+        redirect_to new_kiosk_registration_path
+      end
+    end
+
+    private
+
+    def scan_params
+      params.fetch(:scan, {}).permit(:firstname, :lastname, :date_of_birth, :license_number, :license_state, :location)
+    end
+
+    def parse_date(value)
+      return nil if value.blank?
+
+      Date.parse(value.to_s)
+    rescue Date::Error
+      nil
+    end
+  end
+end

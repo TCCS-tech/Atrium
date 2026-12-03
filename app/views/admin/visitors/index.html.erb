@@ -1,0 +1,92 @@
+<% content_for :title, "Visitors Directory — Atrium Admin" %>
+
+<div class="container-fluid px-3 px-lg-4 py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <h1 class="h3 fw-bold tccs-navy mb-0">Visitors & Users Directory</h1>
+      <p class="text-muted small mb-0">Search and filter all registered visitors, employees, vendors, and guardians.</p>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm rounded-4">
+    <div class="card-header bg-white py-3 px-4">
+      <%= form_with url: admin_visitors_path, method: :get, class: "row g-2 align-items-center" do |f| %>
+        <div class="col-12 col-md-5">
+          <%= f.text_field :q, value: @query, class: "form-control", placeholder: "Search name, email, phone, company..." %>
+        </div>
+        <div class="col-6 col-md-3">
+          <%= f.select :user_type,
+                options_for_select([ [ "All User Types", "" ] ] + User::USER_TYPES.map { |t| [ t.titleize, t ] }, @user_type),
+                {}, class: "form-select" %>
+        </div>
+        <div class="col-6 col-md-2">
+          <%= f.select :role,
+                options_for_select([ [ "All Roles", "" ] ] + User::ROLES.map { |r| [ r.titleize, r ] }, @role),
+                {}, class: "form-select" %>
+        </div>
+        <div class="col-12 col-md-2 d-grid">
+          <%= f.submit "Search", class: "btn btn-tccs-primary" %>
+        </div>
+      <% end %>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-4">Name</th>
+            <th>Type</th>
+            <th>Role</th>
+            <th>Company</th>
+            <th>Phone / Email</th>
+            <th>Status</th>
+            <th class="text-end pe-4">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @visitors.each do |visitor| %>
+            <tr>
+              <td class="ps-4">
+                <div class="d-flex align-items-center gap-3">
+                  <% if visitor.badge_photo.attached? %>
+                    <%= image_tag visitor.badge_photo, class: "visitor-avatar", alt: visitor.full_name %>
+                  <% else %>
+                    <span class="visitor-avatar-placeholder"><%= visitor.firstname.first %><%= visitor.lastname.first %></span>
+                  <% end %>
+                  <%= link_to visitor.full_name, admin_visitor_path(visitor), class: "fw-bold text-decoration-none tccs-navy" %>
+                </div>
+              </td>
+              <td><span class="badge bg-light text-dark border text-capitalize"><%= visitor.user_type %></span></td>
+              <td><span class="badge <%= visitor.admin? ? 'bg-primary' : (visitor.user? ? 'bg-info text-dark' : 'bg-secondary') %> text-uppercase"><%= visitor.role %></span></td>
+              <td class="small"><%= visitor.company.presence || "—" %></td>
+              <td class="small">
+                <div><%= visitor.phone.presence || "—" %></div>
+                <div class="text-muted"><%= visitor.email.presence || "" %></div>
+              </td>
+              <td>
+                <% if visitor.on_campus? %>
+                  <span class="badge bg-success">On Campus</span>
+                <% else %>
+                  <span class="text-muted small">Off Campus</span>
+                <% end %>
+              </td>
+              <td class="text-end pe-4">
+                <div class="d-inline-flex gap-1">
+                  <%= link_to "View", admin_visitor_path(visitor), class: "btn btn-sm btn-outline-primary" %>
+                  <%= link_to "Edit", edit_admin_visitor_path(visitor), class: "btn btn-sm btn-outline-secondary" %>
+                  <% unless visitor == current_user %>
+                    <%= button_to "Delete",
+                          admin_visitor_path(visitor),
+                          method: :delete,
+                          class: "btn btn-sm btn-outline-danger",
+                          data: { turbo_confirm: "Delete #{visitor.full_name} and all of their visit records?" } %>
+                  <% end %>
+                </div>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

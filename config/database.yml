@@ -1,0 +1,37 @@
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  variables:
+    timezone: "America/Los_Angeles"
+
+development:
+  <<: *default
+  database: atrium_development
+  host: <%= ENV.fetch("DATABASE_HOST", "localhost") %>
+  port: <%= ENV.fetch("DATABASE_PORT", 5432) %>
+  username: <%= ENV.fetch("DATABASE_USERNAME", "atrium") %>
+  password: <%= ENV.fetch("DATABASE_PASSWORD", "atrium_dev_password") %>
+
+test:
+  <<: *default
+  database: atrium_test
+  host: <%= ENV.fetch("DATABASE_HOST", "localhost") %>
+  port: <%= ENV.fetch("DATABASE_PORT", 5432) %>
+  username: <%= ENV.fetch("DATABASE_USERNAME", "atrium") %>
+  password: <%= ENV.fetch("DATABASE_PASSWORD", "atrium_dev_password") %>
+
+# Production targets Neon PostgreSQL via DATABASE_URL
+production:
+  primary: &primary_production
+    <<: *default
+    url: <%= ENV["DATABASE_URL"] %>
+  cache:
+    <<: *primary_production
+    migrations_paths: db/cache_migrate
+  queue:
+    <<: *primary_production
+    migrations_paths: db/queue_migrate
+  cable:
+    <<: *primary_production
+    migrations_paths: db/cable_migrate

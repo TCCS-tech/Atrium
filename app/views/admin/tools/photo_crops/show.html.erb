@@ -1,0 +1,90 @@
+<% content_for :title, "Photo Cropper Tester — Atrium Admin Tools" %>
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+
+<div class="container py-3" style="max-width: 820px;">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h1 class="h4 fw-bold tccs-navy mb-0">License Photo Cropper Tester</h1>
+      <div class="small text-muted">
+        Active adapter: <code><%= @adapter %></code> &middot; Dry-run only (nothing saved to DB).
+      </div>
+    </div>
+    <%= link_to "Back to Tools", admin_tools_path, class: "btn btn-sm btn-outline-secondary" %>
+  </div>
+
+  <% if @result %>
+    <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 class="h5 fw-bold <%= @result[:fallback] ? 'text-warning' : 'text-success' %> mb-0">
+          Crop Result <%= @result[:fallback] ? "(Fallback Box Used)" : "" %>
+        </h2>
+        <div class="small text-muted">
+          Adapter: <code><%= @result[:adapter] %></code> &middot;
+          Time: <strong><%= @result[:duration_ms] %> ms</strong> &middot;
+          Box: <code><%= @result[:box].to_json %></code>
+        </div>
+      </div>
+
+      <% if @result[:error].present? %>
+        <div class="alert alert-warning small py-2 mb-3">
+          <strong>Adapter note:</strong> <%= @result[:error] %>
+        </div>
+      <% end %>
+
+      <div class="row g-4 text-center align-items-center">
+        <div class="col-12 col-md-7">
+          <div class="small text-muted fw-semibold mb-2">Original License Photo</div>
+          <img src="<%= @result[:original_data_url] %>" class="img-fluid rounded-3 border shadow-sm" style="max-height: 280px;" alt="Original license photo">
+        </div>
+        <div class="col-12 col-md-5">
+          <div class="small text-muted fw-semibold mb-2">Cropped Badge Headshot</div>
+          <% if @result[:cropped_data_url] %>
+            <img src="<%= @result[:cropped_data_url] %>" class="visitor-avatar-lg shadow-sm" style="width: 180px; height: 210px;" alt="Cropped headshot">
+          <% else %>
+            <div class="alert alert-warning small">libvips crop returned nil (original would be used as fallback).</div>
+          <% end %>
+        </div>
+      </div>
+    </div>
+  <% end %>
+
+  <div class="card border-0 shadow-sm rounded-4 p-4" data-controller="photo-capture" data-photo-capture-auto-start-value="<%= @result.nil? %>">
+    <%= form_with url: admin_tools_photo_crop_path, method: :post, multipart: true, data: { turbo: false } do |f| %>
+      <div class="text-center mb-3">
+        <div data-photo-capture-target="viewport" class="kiosk-scanner-viewport kiosk-scanner-viewport-fit mb-2">
+          <video data-photo-capture-target="video" autoplay playsinline webkit-playsinline muted></video>
+          <div class="kiosk-scanner-guide"></div>
+        </div>
+        <canvas data-photo-capture-target="canvas" class="d-none"></canvas>
+        <img data-photo-capture-target="preview" class="img-fluid rounded-3 border d-none" style="max-height: 260px;" alt="Captured license preview">
+      </div>
+
+      <div class="d-flex flex-wrap justify-content-center gap-2 mb-3">
+        <button type="button" data-photo-capture-target="startBtn" data-action="photo-capture#startCamera" class="btn btn-tccs-primary">
+          Open Camera
+        </button>
+        <button type="button" data-photo-capture-target="snapBtn" data-action="photo-capture#capture" class="btn btn-success d-none">
+          Take Photo
+        </button>
+        <button type="button" data-photo-capture-target="retakeBtn" data-action="photo-capture#startCamera" class="btn btn-outline-secondary d-none">
+          Retake Photo
+        </button>
+      </div>
+
+      <div class="mb-3">
+        <%= f.label :photo, "Or upload an existing license image", class: "form-label small text-muted" %>
+        <%= f.file_field :photo,
+              accept: "image/*",
+              capture: "environment",
+              class: "form-control",
+              data: { photo_capture_target: "fileInput", action: "change->photo-capture#previewFile" } %>
+      </div>
+
+      <div class="d-grid">
+        <%= f.submit "Run Headshot Cropper", class: "btn btn-tccs-accent btn-lg fw-bold" %>
+      </div>
+    <% end %>
+  </div>
+</div>
