@@ -11,6 +11,7 @@ class User < ApplicationRecord
   has_many :checked_out_visits, class_name: "Visit", foreign_key: :checked_out_by_id, inverse_of: :checked_out_by, dependent: :nullify
   has_many :overridden_visits, class_name: "Visit", foreign_key: :overridden_by_id, inverse_of: :overridden_by, dependent: :nullify
   has_many :created_blacklist_entries, class_name: "BlacklistEntry", foreign_key: :created_by_id, inverse_of: :created_by, dependent: :nullify
+  has_many :created_security_contacts, class_name: "SecurityContact", foreign_key: :created_by_id, inverse_of: :created_by, dependent: :nullify
   has_many :sms_broadcasts, foreign_key: :sender_id, inverse_of: :sender, dependent: :destroy
   has_one_attached :license_front_image
   has_one_attached :badge_photo

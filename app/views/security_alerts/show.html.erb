@@ -1,0 +1,128 @@
+<% content_for :title, "SECURITY ALERT — #{@visitor.full_name}" %>
+<% content_for :hide_navbar, true %>
+<% content_for :hide_flash, true %>
+
+<div class="bg-danger text-white py-3 px-3 shadow-sm">
+  <div class="container" style="max-width: 640px;">
+    <div class="d-flex justify-content-between align-items-center">
+      <div>
+        <div class="fw-bold small text-uppercase" style="letter-spacing: 0.08em;">TCCS Security Alert</div>
+        <h1 class="h4 fw-bold mb-0"><%= @visitor.full_name %></h1>
+      </div>
+      <span class="badge bg-light text-danger text-uppercase fw-bold px-3 py-2">
+        <%= @visit.location.present? ? @visit.location : "Front Desk" %>
+      </span>
+    </div>
+  </div>
+</div>
+
+<div class="container py-3 px-3" style="max-width: 640px;">
+  <!-- Alert Summary -->
+  <div class="card border-danger shadow-sm rounded-4 mb-3">
+    <div class="card-body p-3">
+      <div class="d-flex gap-3 align-items-center mb-3">
+        <% if @visitor.badge_photo.attached? %>
+          <%= image_tag @visitor.badge_photo, class: "visitor-avatar-lg flex-shrink-0", style: "width: 96px; height: 112px;", alt: @visitor.full_name %>
+        <% else %>
+          <div class="visitor-avatar-lg flex-shrink-0 d-flex align-items-center justify-content-center bg-light tccs-navy fw-bold fs-2" style="width: 96px; height: 112px;">
+            <%= @visitor.firstname.first %><%= @visitor.lastname.first %>
+          </div>
+        <% end %>
+
+        <div class="flex-grow-1">
+          <div class="mb-1">
+            <span class="badge bg-danger text-uppercase"><%= @visit.alert_reason_label %> Match</span>
+            <span class="badge bg-secondary text-capitalize"><%= @visit.status.humanize %></span>
+          </div>
+          <div class="fw-bold fs-5 tccs-navy"><%= @visitor.full_name %></div>
+          <div class="small text-muted text-capitalize">
+            <%= @visitor.user_type %>
+            <% if @visitor.company.present? %>
+              &middot; <%= @visitor.company %>
+            <% end %>
+          </div>
+          <div class="small text-muted mt-1">
+            Location: <strong class="text-dark text-capitalize"><%= @visit.location.presence || "Front Desk" %></strong>
+          </div>
+          <div class="small text-muted">
+            Time: <strong class="text-dark"><%= @visit.created_at.strftime("%b %-d, %Y %-I:%M %p %Z") %></strong>
+          </div>
+        </div>
+      </div>
+
+      <dl class="row small mb-0 border-top pt-2">
+        <dt class="col-4 text-muted">DOB</dt>
+        <dd class="col-8 mb-1"><%= @visitor.date_of_birth&.strftime("%b %-d, %Y") || "—" %></dd>
+
+        <dt class="col-4 text-muted">Phone</dt>
+        <dd class="col-8 mb-1"><%= @visitor.phone.presence || "—" %></dd>
+
+        <dt class="col-4 text-muted">Email</dt>
+        <dd class="col-8 mb-0 text-break"><%= @visitor.email.presence || "—" %></dd>
+      </dl>
+    </div>
+  </div>
+
+  <!-- Local Blacklist Matches -->
+  <% if @blacklist_matches.any? %>
+    <div class="card border-0 shadow-sm rounded-4 mb-3">
+      <div class="card-header bg-dark text-white fw-bold py-2 px-3">
+        Campus Blocklist Match
+      </div>
+      <div class="card-body p-3">
+        <% @blacklist_matches.each do |entry| %>
+          <div class="mb-2 last-mb-0">
+            <div class="fw-bold text-danger"><%= entry["name"] %></div>
+            <div class="small text-muted"><%= entry["notes"].presence || "No additional notes." %></div>
+          </div>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+
+  <!-- Offender Registry Records -->
+  <% if @offenders.any? %>
+    <h2 class="h6 text-uppercase text-muted fw-bold px-1 mb-2">
+      Registry Records (<%= @offenders.size %>)
+    </h2>
+
+    <% @offenders.each do |offender| %>
+      <% img_url = offender["offenderImageUrlR2"].presence || offender["offenderImageUrl"].presence %>
+      <div class="card border-0 shadow-sm rounded-4 mb-3">
+        <div class="card-body p-3">
+          <div class="d-flex gap-3 align-items-start">
+            <% if img_url.present? && img_url.match?(/\Ahttps?:\/\//i) %>
+              <img src="<%= img_url %>" alt="<%= offender['name'] %>" class="rounded border flex-shrink-0" style="width: 82px; height: 98px; object-fit: cover;">
+            <% end %>
+            <div class="flex-grow-1">
+              <div class="fw-bold fs-6 tccs-navy"><%= offender["name"] || "Unknown" %></div>
+              <div class="d-flex flex-wrap gap-1 my-1">
+                <% if offender["riskLevel"].present? %>
+                  <span class="badge bg-warning text-dark text-wrap text-start"><%= offender["riskLevel"] %></span>
+                <% end %>
+                <% if offender["isPredator"] == true %>
+                  <span class="badge bg-danger">Predator: Yes</span>
+                <% elsif offender["isPredator"] == false %>
+                  <span class="badge bg-secondary">Predator: No</span>
+                <% end %>
+              </div>
+              <div class="small text-muted">
+                DOB: <strong class="text-dark"><%= offender["dob"].to_s[/\A\d{4}-\d{2}-\d{2}/] || offender["dob"].presence || "—" %></strong>
+              </div>
+              <% if offender["crime"].present? %>
+                <div class="small mt-1">
+                  <span class="text-muted">Offense:</span> <%= offender["crime"] %>
+                </div>
+              <% end %>
+              <% if offender["offenderUrl"].present? && offender["offenderUrl"].match?(/\Ahttps?:\/\//i) %>
+                <div class="mt-2">
+                  <%= link_to "View Full Registry Record", offender["offenderUrl"], target: "_blank", rel: "noopener noreferrer", class: "btn btn-sm btn-outline-primary" %>
+                </div>
+              <% end %>
+            </div>
+          </div>
+        </div>
+      </div>
+    <% end %>
+  <% end %>
+</div>

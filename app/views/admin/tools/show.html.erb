@@ -55,7 +55,7 @@
         </div>
         <div class="small text-muted">
           When turned OFF, Offenders.io API checks are recorded as <code>skipped</code> on each visit.
-          <strong>Local blacklist checks are never skipped.</strong>
+          <strong>Local blocklist checks are never skipped.</strong>
         </div>
       </div>
 
@@ -107,13 +107,26 @@
     </div>
 
     <% if @kiosk_access_code.present? %>
-      <div class="mt-3 pt-3 border-top small">
-        <div class="text-muted mb-2">QR Code URLs (by location):</div>
-        <div class="d-flex flex-column gap-1">
+      <div class="mt-3 pt-3 border-top">
+        <div class="small text-muted mb-3">Scan with a phone camera or download to print lobby/gate signage:</div>
+        <div class="row g-3">
           <% Visit::LOCATIONS.each do |loc| %>
-            <div>
-              <span class="badge bg-light text-dark border text-capitalize me-1" style="min-width: 82px;"><%= loc %></span>
-              <code class="user-select-all bg-light border rounded px-2 py-1"><%= kiosk_root_url(code: @kiosk_access_code, location: loc) %></code>
+            <% qr_url = kiosk_root_url(code: @kiosk_access_code, location: loc) %>
+            <div class="col-12 col-md-4">
+              <div class="border rounded-4 p-3 text-center bg-light h-100 d-flex flex-column align-items-center justify-content-between"
+                   data-controller="qr-code"
+                   data-qr-code-url-value="<%= qr_url %>"
+                   data-qr-code-filename-value="atrium-qr-<%= loc %>.png">
+                <div class="fw-bold tccs-navy text-capitalize mb-2"><%= loc %></div>
+                <img data-qr-code-target="image"
+                     class="img-fluid rounded-3 border bg-white p-1 mb-2 d-none"
+                     style="width: 180px; height: 180px;"
+                     alt="<%= loc.titleize %> Kiosk QR Code">
+                <div class="w-100">
+                  <code class="user-select-all d-block small text-truncate bg-white border rounded px-2 py-1 mb-2" title="<%= qr_url %>"><%= qr_url %></code>
+                  <a data-qr-code-target="download" class="btn btn-sm btn-outline-primary d-none">Download PNG</a>
+                </div>
+              </div>
             </div>
           <% end %>
         </div>
@@ -121,11 +134,84 @@
     <% end %>
   </div>
 
+  <!-- Security Team SMS Alert Notifications -->
+  <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <h2 class="h5 fw-bold tccs-navy mb-0">Security Team Alert SMS</h2>
+          <% if @security_alert_sms_enabled %>
+            <span class="badge bg-success">ON</span>
+          <% else %>
+            <span class="badge bg-secondary">OFF</span>
+          <% end %>
+        </div>
+        <div class="small text-muted">
+          Automatically SMS the security team with a mobile alert link (no login required) whenever a visitor is flagged.
+        </div>
+      </div>
+
+      <%= form_with url: admin_tools_settings_path, method: :patch, class: "d-flex align-items-center gap-3" do |f| %>
+        <div class="form-check form-check-inline mb-0">
+          <%= f.radio_button :security_alert_sms_enabled, "true",
+                id: "security_sms_on",
+                checked: @security_alert_sms_enabled,
+                class: "form-check-input" %>
+          <%= f.label :security_alert_sms_enabled, "ON", for: "security_sms_on", class: "form-check-label fw-semibold" %>
+        </div>
+        <div class="form-check form-check-inline mb-0">
+          <%= f.radio_button :security_alert_sms_enabled, "false",
+                id: "security_sms_off",
+                checked: !@security_alert_sms_enabled,
+                class: "form-check-input" %>
+          <%= f.label :security_alert_sms_enabled, "OFF", for: "security_sms_off", class: "form-check-label fw-semibold" %>
+        </div>
+        <%= f.submit "Save", class: "btn btn-sm btn-tccs-primary px-3" %>
+      <% end %>
+    </div>
+
+    <hr class="my-3">
+
+    <h3 class="h6 fw-bold tccs-navy mb-2">Security Team Contacts (<%= @security_contacts.size %>)</h3>
+
+    <%= form_with model: [ :admin, SecurityContact.new ], class: "row g-2 align-items-end mb-3" do |f| %>
+      <div class="col-12 col-sm-5">
+        <%= f.label :name, "Name", class: "form-label small fw-semibold mb-1" %>
+        <%= f.text_field :name, required: true, class: "form-control form-control-sm", placeholder: "e.g. Chief Ramirez" %>
+      </div>
+      <div class="col-12 col-sm-5">
+        <%= f.label :phone, "Mobile Phone", class: "form-label small fw-semibold mb-1" %>
+        <%= f.telephone_field :phone, required: true, class: "form-control form-control-sm", placeholder: "(760) 555-0199" %>
+      </div>
+      <div class="col-12 col-sm-2 d-grid">
+        <%= f.submit "Add", class: "btn btn-sm btn-tccs-accent fw-semibold" %>
+      </div>
+    <% end %>
+
+    <% if @security_contacts.any? %>
+      <div class="list-group list-group-flush">
+        <% @security_contacts.each do |contact| %>
+          <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2">
+            <div>
+              <span class="fw-semibold"><%= contact.name %></span>
+              <span class="text-muted small ms-2"><%= contact.phone %></span>
+            </div>
+            <%= button_to "Remove", admin_security_contact_path(contact), method: :delete,
+                  class: "btn btn-sm btn-outline-danger",
+                  data: { turbo_confirm: "Remove #{contact.name} from security alerts?" } %>
+          </div>
+        <% end %>
+      </div>
+    <% else %>
+      <p class="small text-muted mb-0">No security team contacts added yet.</p>
+    <% end %>
+  </div>
+
   <!-- Dry-Run Screening Tester -->
   <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
     <div class="d-flex justify-content-between align-items-center mb-3">
       <div>
-        <h2 class="h5 fw-bold tccs-navy mb-0">Screening Dry-Run (Blacklist + Sex Offender Registry)</h2>
+        <h2 class="h5 fw-bold tccs-navy mb-0">Screening Dry-Run (Blocklist + Sex Offender Registry)</h2>
         <div class="small text-muted">Active registry adapter: <code><%= @adapters[:sex_offender] %></code></div>
       </div>
     </div>
@@ -155,7 +241,7 @@
     <% if @screening_result %>
       <div class="mt-3 alert <%= @screening_result.flagged? ? 'alert-danger' : 'alert-success' %> mb-0">
         <div class="fw-bold mb-1">
-          <%= @screening_result.flagged? ? "FLAGGED (#{@screening_result.alert_reason.humanize})" : "CLEAR — No blacklist or sex offender matches" %>
+          <%= @screening_result.flagged? ? "FLAGGED (#{@screening_result.alert_reason == 'blacklist' ? 'Blocklist' : @screening_result.alert_reason.humanize})" : "CLEAR — No blocklist or sex offender matches" %>
           <% if @screening_result.sex_offender_skipped? %>
             <span class="badge bg-warning text-dark ms-2">Offender API Check Skipped</span>
           <% end %>

@@ -19,7 +19,7 @@ module Admin
       @entry.created_by = current_user
 
       if @entry.save
-        redirect_to admin_blacklist_entries_path, notice: "Added #{@entry.full_name} to the campus blacklist."
+        redirect_to admin_blacklist_entries_path, notice: "Added #{@entry.full_name} to the campus blocklist."
       else
         render :new, status: :unprocessable_entity
       end
@@ -30,7 +30,7 @@ module Admin
 
     def update
       if @entry.update(entry_params)
-        redirect_to admin_blacklist_entries_path, notice: "Updated blacklist entry for #{@entry.full_name}."
+        redirect_to admin_blacklist_entries_path, notice: "Updated blocklist entry for #{@entry.full_name}."
       else
         render :edit, status: :unprocessable_entity
       end
@@ -39,7 +39,7 @@ module Admin
     def destroy
       name = @entry.full_name
       @entry.destroy!
-      redirect_to admin_blacklist_entries_path, notice: "Removed #{name} from the blacklist."
+      redirect_to admin_blacklist_entries_path, notice: "Removed #{name} from the blocklist."
     end
 
     private

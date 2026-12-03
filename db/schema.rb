@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_204701) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_03_233901) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -71,6 +71,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_204701) do
     t.index ["created_by_id"], name: "index_blacklist_entries_on_created_by_id"
   end
 
+  create_table "security_contacts", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "phone", null: false
+    t.boolean "active", default: true, null: false
+    t.bigint "created_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["active"], name: "index_security_contacts_on_active"
+    t.index ["created_by_id"], name: "index_security_contacts_on_created_by_id"
+  end
+
   create_table "sms_broadcasts", force: :cascade do |t|
     t.bigint "sender_id", null: false
     t.text "message", null: false
@@ -122,10 +133,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_204701) do
     t.datetime "updated_at", null: false
     t.jsonb "sex_offender_raw_response", default: {}, null: false
     t.string "location"
+    t.string "security_alert_token"
     t.index ["checked_in_at"], name: "index_visits_on_checked_in_at"
     t.index ["checked_out_by_id"], name: "index_visits_on_checked_out_by_id"
     t.index ["location"], name: "index_visits_on_location"
     t.index ["overridden_by_id"], name: "index_visits_on_overridden_by_id"
+    t.index ["security_alert_token"], name: "index_visits_on_security_alert_token", unique: true, where: "(security_alert_token IS NOT NULL)"
     t.index ["status"], name: "index_visits_on_status"
     t.index ["visitor_id", "status"], name: "index_visits_on_visitor_id_and_status"
     t.index ["visitor_id"], name: "index_visits_on_visitor_id"
@@ -134,6 +147,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_204701) do
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "blacklist_entries", "users", column: "created_by_id"
+  add_foreign_key "security_contacts", "users", column: "created_by_id"
   add_foreign_key "sms_broadcasts", "users", column: "sender_id"
   add_foreign_key "visits", "users", column: "checked_out_by_id"
   add_foreign_key "visits", "users", column: "overridden_by_id"

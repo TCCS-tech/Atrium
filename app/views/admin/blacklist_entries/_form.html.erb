@@ -32,6 +32,6 @@
 
   <div class="mt-4 d-flex justify-content-end gap-2">
     <%= link_to "Cancel", admin_blacklist_entries_path, class: "btn btn-outline-secondary" %>
-    <%= f.submit class: "btn btn-tccs-accent px-4 fw-semibold" %>
+    <%= f.submit (@entry.persisted? ? "Update Blocklist Entry" : "Add to Blocklist"), class: "btn btn-tccs-accent px-4 fw-semibold" %>
   </div>
 <% end %>

@@ -5,6 +5,8 @@ class Visit < ApplicationRecord
 
   enum :status, STATUSES.index_by(&:itself), default: "checked_in"
 
+  SECURITY_ALERT_TTL = 24.hours
+
   belongs_to :visitor, class_name: "User", inverse_of: :visits
   belongs_to :checked_out_by, class_name: "User", optional: true
   belongs_to :overridden_by, class_name: "User", optional: true
@@ -23,6 +25,15 @@ class Visit < ApplicationRecord
 
   def flagged?
     alert_reason.present?
+  end
+
+  def alert_reason_label
+    case alert_reason
+    when "blacklist" then "Blocklist"
+    when "sex_offender" then "Sex offender"
+    when "both" then "Blocklist & Sex offender"
+    else alert_reason.to_s.humanize
+    end
   end
 
   def overridden?
@@ -59,6 +70,23 @@ class Visit < ApplicationRecord
 
   def mark_badge_printed!
     update!(badge_printed_at: Time.zone.now)
+  end
+
+  def ensure_security_alert_token!
+    return security_alert_token if security_alert_token.present?
+
+    token = SecureRandom.base58(12)
+    update!(security_alert_token: token)
+    token
+  end
+
+  def self.find_by_valid_security_alert_token(token)
+    return nil if token.blank?
+
+    visit = find_by(security_alert_token: token.to_s.strip)
+    return nil unless visit && visit.created_at >= SECURITY_ALERT_TTL.ago
+
+    visit
   end
 
   private

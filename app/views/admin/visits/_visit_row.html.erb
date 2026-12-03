@@ -40,7 +40,7 @@
         <span class="badge bg-warning text-dark">Override</span>
       <% end %>
     <% when "pending_review" %>
-      <span class="badge bg-danger">Alert: <%= visit.alert_reason.to_s.humanize %></span>
+      <span class="badge bg-danger">Alert: <%= visit.alert_reason_label %></span>
     <% when "checked_out" %>
       <span class="badge bg-secondary">Signed Out (<%= visit.checkout_method %>)</span>
     <% when "denied" %>

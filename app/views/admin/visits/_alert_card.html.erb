@@ -7,13 +7,13 @@
         <% if visit.location.present? %>
           <span class="badge bg-dark text-capitalize"><%= visit.location %></span>
         <% end %>
-        <span class="text-muted small">(&thinsp;<%= visit.alert_reason.to_s.humanize %> match&thinsp;)</span>
+        <span class="text-muted small">(&thinsp;<%= visit.alert_reason_label %> match&thinsp;)</span>
       </div>
       <div class="small">
         Waiting at front desk kiosk since <%= visit.created_at.strftime("%-I:%M %p %Z") %>.
         <% if visit.alert_details["blacklist_matches"].present? %>
           <span class="ms-2 fw-semibold">
-            Blacklist note: <%= visit.alert_details["blacklist_matches"].map { |m| m["notes"].presence || m["name"] }.join("; ") %>
+            Blocklist note: <%= visit.alert_details["blacklist_matches"].map { |m| m["notes"].presence || m["name"] }.join("; ") %>
           </span>
         <% end %>
         <% if visit.alert_details["sex_offender_matches"].present? %>
@@ -40,10 +40,14 @@
               class="btn btn-outline-dark fw-semibold"
               data-action="click->json-modal#open"
               data-json-title="Screening Data — <%= visit.visitor.full_name %>"
-              data-json-subtitle="Alert: <%= visit.alert_reason.to_s.humanize %> · Checked at <%= visit.created_at.strftime('%b %-d, %Y %-I:%M %p %Z') %>"
+              data-json-subtitle="Alert: <%= visit.alert_reason_label %> · Checked at <%= visit.created_at.strftime('%b %-d, %Y %-I:%M %p %Z') %>"
               data-json-payload="<%= { alert_reason: visit.alert_reason, alert_details: visit.alert_details, sex_offender_raw_response: visit.sex_offender_raw_response }.to_json %>">
         Review JSON
       </button>
+      <%= link_to "Mobile Alert",
+            security_alert_path(visit.ensure_security_alert_token!),
+            target: "_blank",
+            class: "btn btn-outline-primary fw-semibold" %>
       <%= button_to "Override & Allow Check-In",
             admin_visit_override_path(visit),
             method: :post,

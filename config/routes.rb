@@ -22,6 +22,8 @@ Rails.application.routes.draw do
     resource :badge, only: %i[show], module: :visits
   end
 
+  get "/alerts/:token", to: "security_alerts#show", as: :security_alert
+
   namespace :admin do
     root "dashboard#show"
     resources :visits, only: %i[index show] do
@@ -33,6 +35,7 @@ Rails.application.routes.draw do
       resource :badge_photo, only: %i[create], module: :visitors
     end
     resources :blacklist_entries
+    resources :security_contacts, only: %i[create destroy]
     resources :sms_broadcasts, only: %i[index create]
     resource :tools, only: %i[show] do
       resource :id_scan, only: %i[show], module: :tools

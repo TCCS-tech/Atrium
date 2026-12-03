@@ -1,18 +1,18 @@
-<% content_for :title, "Campus Blacklist — Atrium Admin" %>
+<% content_for :title, "Campus Blocklist — Atrium Admin" %>
 
 <div class="container-fluid px-3 px-lg-4 py-4">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
-      <h1 class="h3 fw-bold tccs-navy mb-0">Campus Blacklist</h1>
+      <h1 class="h3 fw-bold tccs-navy mb-0">Campus Blocklist</h1>
       <p class="text-muted small mb-0">Individuals listed here trigger an immediate red alert & audible alarm at the kiosk.</p>
     </div>
-    <%= link_to "Add Blacklist Entry", new_admin_blacklist_entry_path, class: "btn btn-tccs-accent fw-semibold" %>
+    <%= link_to "Add Blocklist Entry", new_admin_blacklist_entry_path, class: "btn btn-tccs-accent fw-semibold" %>
   </div>
 
   <div class="card border-0 shadow-sm rounded-4">
     <div class="card-header bg-white py-3 px-4">
       <%= form_with url: admin_blacklist_entries_path, method: :get, class: "d-flex gap-2" do |f| %>
-        <%= f.text_field :q, value: params[:q], class: "form-control", placeholder: "Search blacklist by name, phone, or notes...", style: "max-width: 380px;" %>
+        <%= f.text_field :q, value: params[:q], class: "form-control", placeholder: "Search blocklist by name, phone, or notes...", style: "max-width: 380px;" %>
         <%= f.submit "Search", class: "btn btn-tccs-primary" %>
         <% if params[:q].present? %>
           <%= link_to "Clear", admin_blacklist_entries_path, class: "btn btn-outline-secondary" %>
@@ -43,14 +43,14 @@
                   <%= link_to "Edit", edit_admin_blacklist_entry_path(entry), class: "btn btn-sm btn-outline-secondary" %>
                   <%= button_to "Remove", admin_blacklist_entry_path(entry), method: :delete,
                         class: "btn btn-sm btn-outline-danger",
-                        data: { turbo_confirm: "Remove #{entry.full_name} from the blacklist?" } %>
+                        data: { turbo_confirm: "Remove #{entry.full_name} from the blocklist?" } %>
                 </div>
               </td>
             </tr>
           <% end %>
           <% if @entries.empty? %>
             <tr>
-              <td colspan="5" class="text-center text-muted py-4">No blacklist entries found.</td>
+              <td colspan="5" class="text-center text-muted py-4">No blocklist entries found.</td>
             </tr>
           <% end %>
         </tbody>

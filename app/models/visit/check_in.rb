@@ -13,13 +13,15 @@ class Visit::CheckIn
     screening = VisitorScreening.run(@visitor)
 
     if screening.flagged?
-      @visitor.visits.create!(
+      visit = @visitor.visits.create!(
         status: "pending_review",
         location: @location,
         alert_reason: screening.alert_reason,
         alert_details: screening.alert_details,
         sex_offender_raw_response: screening.sex_offender_raw_response
       )
+      SecurityAlertNotifier.notify(visit)
+      visit
     else
       @visitor.visits.create!(
         status: "checked_in",

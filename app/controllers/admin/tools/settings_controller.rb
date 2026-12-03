@@ -6,7 +6,7 @@ module Admin
           enabled = ActiveModel::Type::Boolean.new.cast(params[:sex_offender_check_enabled])
           AppSetting.set_sex_offender_check!(enabled)
           state = enabled ? "ON" : "OFF (checks will be skipped)"
-          redirect_to admin_tools_path, notice: "Offenders.io API check turned #{state}. Local blacklist checks remain active."
+          redirect_to admin_tools_path, notice: "Offenders.io API check turned #{state}. Local blocklist checks remain active."
           return
         end
 
@@ -15,6 +15,14 @@ module Admin
           AppSetting.set_kiosk_access_code!(code)
           msg = code.present? ? "Self-serve kiosk access code updated." : "Self-serve kiosk QR access disabled."
           redirect_to admin_tools_path, notice: msg
+          return
+        end
+
+        if params.key?(:security_alert_sms_enabled)
+          enabled = ActiveModel::Type::Boolean.new.cast(params[:security_alert_sms_enabled])
+          AppSetting.set_security_alert_sms!(enabled)
+          state = enabled ? "ON" : "OFF"
+          redirect_to admin_tools_path, notice: "Security team SMS alert notifications turned #{state}."
           return
         end
 
