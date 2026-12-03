@@ -3,6 +3,7 @@ Rails.application.config.middleware.use OmniAuth::Builder do
     ENV["GOOGLE_CLIENT_ID"],
     ENV["GOOGLE_CLIENT_SECRET"],
     {
+      callback_path: "/api/auth/callback/google",
       scope: "email,profile",
       prompt: "select_account",
       hd: ENV.fetch("ALLOWED_GOOGLE_DOMAIN", "tccs.org").presence

@@ -3,8 +3,9 @@ module Authentication
 
   included do
     before_action :resume_session
+    before_action :accept_kiosk_access_code
     before_action :require_authentication
-    helper_method :current_user, :signed_in?
+    helper_method :current_user, :signed_in?, :kiosk_guest_mode?
   end
 
   class_methods do
@@ -19,6 +20,17 @@ module Authentication
     Current.user = User.find_by(id: session[:user_id]) if session[:user_id].present?
   end
 
+  def accept_kiosk_access_code
+    return if signed_in?
+    return if params[:code].blank?
+
+    if AppSetting.valid_kiosk_access_code?(params[:code])
+      session[:kiosk_guest_code] = params[:code].to_s.strip
+    else
+      session.delete(:kiosk_guest_code)
+    end
+  end
+
   def current_user
     Current.user
   end
@@ -27,25 +39,33 @@ module Authentication
     current_user.present?
   end
 
+  def kiosk_guest_mode?
+    !signed_in? && AppSetting.valid_kiosk_access_code?(session[:kiosk_guest_code])
+  end
+
   def require_authentication
-    unless signed_in?
+    return if signed_in?
+
+    if kiosk_guest_mode?
+      redirect_to kiosk_root_path
+    else
       redirect_to new_session_path, alert: "Please sign in to continue."
     end
   end
 
   def require_kiosk_access
-    unless current_user&.can_access_kiosk?
-      redirect_to new_session_path, alert: "You do not have access to the kiosk."
-    end
+    return if current_user&.can_access_kiosk? || kiosk_guest_mode?
+
+    redirect_to new_session_path, alert: "You do not have access to the kiosk."
   end
 
   def require_admin
-    unless current_user&.can_access_admin?
-      if current_user&.can_access_kiosk?
-        redirect_to kiosk_root_path, alert: "Admin access is required for that page."
-      else
-        redirect_to new_session_path, alert: "Admin access is required."
-      end
+    return if current_user&.can_access_admin?
+
+    if current_user&.can_access_kiosk? || kiosk_guest_mode?
+      redirect_to kiosk_root_path, alert: (kiosk_guest_mode? ? nil : "Admin access is required for that page.")
+    else
+      redirect_to new_session_path, alert: "Admin access is required."
     end
   end
 

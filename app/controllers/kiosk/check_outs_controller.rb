@@ -1,13 +1,18 @@
 module Kiosk
   class CheckOutsController < BaseController
     def new
-      @active_visits = Visit.on_campus.includes(:visitor).order(checked_in_at: :desc)
+      if kiosk_guest_mode?
+        guest_ids = Array(session[:kiosk_guest_visit_ids]).map(&:to_i)
+        @active_visits = Visit.on_campus.where(id: guest_ids).includes(:visitor).order(checked_in_at: :desc)
+      else
+        @active_visits = Visit.on_campus.includes(:visitor).order(checked_in_at: :desc)
+      end
     end
 
     def create
       visit = find_active_visit
 
-      if visit
+      if visit && guest_owns_visit?(visit)
         visit.check_out!(method: "self")
         redirect_to kiosk_root_path, notice: "Goodbye, #{visit.visitor.firstname}! You are signed out."
       else

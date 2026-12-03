@@ -4,6 +4,8 @@ class SessionsController < ApplicationController
   def new
     if signed_in?
       redirect_to after_sign_in_path_for(current_user)
+    elsif kiosk_guest_mode?
+      redirect_to kiosk_root_path
     end
   end
 

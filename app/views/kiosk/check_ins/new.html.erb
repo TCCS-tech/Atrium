@@ -3,7 +3,10 @@
   <meta name="turbo-cache-control" content="no-cache">
 <% end %>
 
-<div class="kiosk-fit-screen container py-2 py-md-3 d-flex flex-column justify-content-between" style="max-width: 680px;" data-controller="barcode-scanner kiosk-location">
+<div class="kiosk-fit-screen container py-2 py-md-3 d-flex flex-column justify-content-between"
+     style="max-width: 680px;"
+     data-controller="barcode-scanner kiosk-location"
+     data-kiosk-location-initial-value="<%= session[:kiosk_location].to_s %>">
   <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
     <div class="d-flex align-items-center gap-2">
       <%= image_tag "tccs-logo.png", style: "height: 36px; width: auto;", alt: "TCCS" %>
@@ -19,7 +22,7 @@
               data-kiosk-location-target="select"
               data-action="change->kiosk-location#change">
         <% Visit::LOCATIONS.each do |loc| %>
-          <option value="<%= loc %>"><%= loc.titleize %></option>
+          <option value="<%= loc %>" <%= "selected" if session[:kiosk_location] == loc %>><%= loc.titleize %></option>
         <% end %>
       </select>
       <%= link_to "Back", kiosk_root_path, class: "btn btn-sm btn-outline-secondary px-3" %>
@@ -73,7 +76,7 @@
         </div>
         <div class="modal-body p-4">
           <%= form_with url: kiosk_check_ins_path, scope: :scan, method: :post, data: { turbo: false, barcode_scanner_target: "form" } do |f| %>
-            <%= f.hidden_field :location, value: "elementary", data: { kiosk_location_target: "input" } %>
+            <%= f.hidden_field :location, value: session[:kiosk_location].presence || "elementary", data: { kiosk_location_target: "input" } %>
             <div class="row g-3">
               <div class="col-12 col-sm-6">
                 <%= f.label :firstname, "First Name", class: "form-label fw-semibold" %>

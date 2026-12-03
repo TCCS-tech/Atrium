@@ -25,6 +25,7 @@ module Admin
         }
         @offenders_usage = ApiUsageLog.monthly_offenders_summary
         @sex_offender_check_enabled = AppSetting.sex_offender_check_enabled?
+        @kiosk_access_code = AppSetting.kiosk_access_code
 
         render "admin/tools/show"
       end

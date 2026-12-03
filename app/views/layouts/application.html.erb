@@ -66,6 +66,13 @@
             </div>
           </div>
         </nav>
+      <% elsif kiosk_guest_mode? %>
+        <nav class="navbar navbar-dark tccs-navbar shadow-sm d-print-none">
+          <div class="container-fluid px-3 px-lg-4">
+            <span class="navbar-brand fw-bold mb-0">Atrium</span>
+            <span class="text-white-50 small">Self-Serve Visitor Check-In</span>
+          </div>
+        </nav>
       <% end %>
     <% end %>
 

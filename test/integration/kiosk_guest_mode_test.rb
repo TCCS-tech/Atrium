@@ -1,0 +1,77 @@
+require "test_helper"
+
+class KioskGuestModeTest < ActionDispatch::IntegrationTest
+  test "invalid or missing code cannot access kiosk without signing in" do
+    AppSetting.set_kiosk_access_code!("123abc")
+
+    get kiosk_root_path
+    assert_redirected_to new_session_path
+
+    get kiosk_root_path(code: "wrong")
+    assert_redirected_to new_session_path
+  end
+
+  test "valid QR code grants isolated self-serve kiosk access and blocks admin pages" do
+    AppSetting.set_kiosk_access_code!("123abc")
+    other_visitor = User.create!(firstname: "Other", lastname: "Guest")
+    other_visit = Visit.create!(visitor: other_visitor, status: "checked_in", checked_in_at: Time.zone.now)
+
+    # Visitor scans QR code -> /kiosk?code=123abc
+    get kiosk_root_path(code: "123abc")
+    assert_response :success
+    assert_includes response.body, "Self-Serve Visitor Check-In"
+    assert_not_includes response.body, "Dashboard"
+    assert_not_includes response.body, "Blacklist"
+
+    # Admin pages and login page are blocked and redirect back to /kiosk
+    get admin_root_path
+    assert_redirected_to kiosk_root_path
+
+    get admin_tools_path
+    assert_redirected_to kiosk_root_path
+
+    get new_session_path
+    assert_redirected_to kiosk_root_path
+
+    # Guest cannot view another visitor's visit or badge by guessing ID
+    get kiosk_visit_path(other_visit)
+    assert_redirected_to kiosk_root_path
+
+    get visit_badge_path(other_visit)
+    assert_redirected_to kiosk_root_path
+
+    # Guest CAN sign in themselves and view their own visit & badge
+    post kiosk_check_ins_path, params: {
+      scan: { firstname: "Qr", lastname: "Visitor", location: "gate" }
+    }
+    assert_redirected_to new_kiosk_registration_path
+
+    post kiosk_registrations_path, params: {
+      location: "gate",
+      user: { firstname: "Qr", lastname: "Visitor", user_type: "guardian" }
+    }
+    own_visit = Visit.last
+    assert_redirected_to kiosk_visit_path(own_visit)
+
+    get kiosk_visit_path(own_visit)
+    assert_response :success
+    assert_includes response.body, "Qr Visitor"
+
+    # Rotating or clearing the access code immediately revokes existing guest sessions
+    AppSetting.set_kiosk_access_code!("")
+    get kiosk_root_path
+    assert_redirected_to new_session_path
+  end
+
+  test "location query param presets the sign-in location dropdown" do
+    AppSetting.set_kiosk_access_code!("123abc")
+
+    get kiosk_root_path(code: "123abc", location: "secondary")
+    assert_response :success
+
+    get new_kiosk_check_in_path
+    assert_response :success
+    assert_includes response.body, 'data-kiosk-location-initial-value="secondary"'
+    assert_includes response.body, '<option value="secondary" selected>Secondary</option>'
+  end
+end

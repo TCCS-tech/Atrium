@@ -5,6 +5,7 @@ Rails.application.routes.draw do
   root "sessions#new"
 
   resource :session, only: %i[new destroy]
+  match "/api/auth/callback/google", to: "sessions#google_auth", via: %i[get post]
   match "/auth/:provider/callback", to: "sessions#google_auth", via: %i[get post]
   get "/auth/failure", to: "sessions#failure"
   post "/dev_login", to: "sessions#dev_login", as: :dev_login

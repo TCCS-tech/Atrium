@@ -23,6 +23,7 @@ module Kiosk
         session.delete(:pending_scan)
         LicensePhotoCropper.crop_and_attach(@visitor) if @visitor.license_front_image.attached?
         visit = Visit::CheckIn.perform!(@visitor, location: @location)
+        remember_guest_visit(visit)
         redirect_to kiosk_visit_path(visit)
       else
         render :new, status: :unprocessable_entity

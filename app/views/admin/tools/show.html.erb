@@ -79,6 +79,48 @@
     </div>
   </div>
 
+  <!-- Self-Serve Kiosk QR Code Access -->
+  <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <h2 class="h5 fw-bold tccs-navy mb-0">Self-Serve Kiosk QR Access</h2>
+          <% if @kiosk_access_code.present? %>
+            <span class="badge bg-success">Enabled</span>
+          <% else %>
+            <span class="badge bg-secondary">Disabled</span>
+          <% end %>
+        </div>
+        <div class="small text-muted">
+          Visitors scanning a QR code with this access code can sign in on their own phone without seeing Admin or other app pages. Clear the code to disable.
+        </div>
+      </div>
+
+      <%= form_with url: admin_tools_settings_path, method: :patch, class: "d-flex align-items-center gap-2" do |f| %>
+        <%= f.text_field :kiosk_access_code,
+              value: @kiosk_access_code,
+              class: "form-control form-control-sm",
+              style: "width: 180px;",
+              placeholder: "e.g. 123abc" %>
+        <%= f.submit "Save Code", class: "btn btn-sm btn-tccs-primary px-3" %>
+      <% end %>
+    </div>
+
+    <% if @kiosk_access_code.present? %>
+      <div class="mt-3 pt-3 border-top small">
+        <div class="text-muted mb-2">QR Code URLs (by location):</div>
+        <div class="d-flex flex-column gap-1">
+          <% Visit::LOCATIONS.each do |loc| %>
+            <div>
+              <span class="badge bg-light text-dark border text-capitalize me-1" style="min-width: 82px;"><%= loc %></span>
+              <code class="user-select-all bg-light border rounded px-2 py-1"><%= kiosk_root_url(code: @kiosk_access_code, location: loc) %></code>
+            </div>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+  </div>
+
   <!-- Dry-Run Screening Tester -->
   <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
     <div class="d-flex justify-content-between align-items-center mb-3">

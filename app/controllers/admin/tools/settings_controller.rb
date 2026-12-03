@@ -2,11 +2,23 @@ module Admin
   module Tools
     class SettingsController < Admin::BaseController
       def update
-        enabled = ActiveModel::Type::Boolean.new.cast(params[:sex_offender_check_enabled])
-        AppSetting.set_sex_offender_check!(enabled)
+        if params.key?(:sex_offender_check_enabled)
+          enabled = ActiveModel::Type::Boolean.new.cast(params[:sex_offender_check_enabled])
+          AppSetting.set_sex_offender_check!(enabled)
+          state = enabled ? "ON" : "OFF (checks will be skipped)"
+          redirect_to admin_tools_path, notice: "Offenders.io API check turned #{state}. Local blacklist checks remain active."
+          return
+        end
 
-        state = enabled ? "ON" : "OFF (checks will be skipped)"
-        redirect_to admin_tools_path, notice: "Offenders.io API check turned #{state}. Local blacklist checks remain active."
+        if params.key?(:kiosk_access_code)
+          code = params[:kiosk_access_code].to_s.strip
+          AppSetting.set_kiosk_access_code!(code)
+          msg = code.present? ? "Self-serve kiosk access code updated." : "Self-serve kiosk QR access disabled."
+          redirect_to admin_tools_path, notice: msg
+          return
+        end
+
+        redirect_to admin_tools_path
       end
     end
   end
