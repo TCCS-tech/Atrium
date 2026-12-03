@@ -14,6 +14,9 @@
       <%= form_with url: admin_blacklist_entries_path, method: :get, class: "d-flex gap-2" do |f| %>
         <%= f.text_field :q, value: params[:q], class: "form-control", placeholder: "Search blacklist by name, phone, or notes...", style: "max-width: 380px;" %>
         <%= f.submit "Search", class: "btn btn-tccs-primary" %>
+        <% if params[:q].present? %>
+          <%= link_to "Clear", admin_blacklist_entries_path, class: "btn btn-outline-secondary" %>
+        <% end %>
       <% end %>
     </div>
 

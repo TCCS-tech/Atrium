@@ -24,8 +24,11 @@
                 options_for_select([ [ "All Roles", "" ] ] + User::ROLES.map { |r| [ r.titleize, r ] }, @role),
                 {}, class: "form-select" %>
         </div>
-        <div class="col-12 col-md-2 d-grid">
-          <%= f.submit "Search", class: "btn btn-tccs-primary" %>
+        <div class="col-12 col-md-2 d-flex gap-2">
+          <%= f.submit "Search", class: "btn btn-tccs-primary flex-grow-1" %>
+          <% if @query.present? || @user_type.present? || @role.present? %>
+            <%= link_to "Clear", admin_visitors_path, class: "btn btn-outline-secondary" %>
+          <% end %>
         </div>
       <% end %>
     </div>

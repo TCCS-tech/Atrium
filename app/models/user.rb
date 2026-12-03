@@ -33,7 +33,7 @@ class User < ApplicationRecord
 
     term = "%#{sanitize_sql_like(query.to_s.strip)}%"
     where(
-      "firstname ILIKE :q OR lastname ILIKE :q OR (firstname || ' ' || lastname) ILIKE :q OR email ILIKE :q OR phone ILIKE :q OR company ILIKE :q",
+      "users.firstname ILIKE :q OR users.lastname ILIKE :q OR (users.firstname || ' ' || users.lastname) ILIKE :q OR users.email ILIKE :q OR users.phone ILIKE :q OR users.company ILIKE :q",
       q: term
     )
   }

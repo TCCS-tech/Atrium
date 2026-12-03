@@ -145,4 +145,14 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
     assert_redirected_to admin_visitor_path(admin)
     assert User.exists?(admin.id)
   end
+
+  test "admin dashboard search and filters work without ambiguous column errors" do
+    post dev_login_path(role: "admin")
+    visitor = User.create!(firstname: "Clara", lastname: "Oswald", user_type: "guardian")
+    Visit.create!(visitor: visitor, status: "checked_in", location: "elementary", checked_in_at: Time.zone.now)
+
+    get admin_root_path, params: { filter: "on_campus", q: "Clara", user_type: "guardian", location: "elementary" }
+    assert_response :success
+    assert_includes response.body, "Clara Oswald"
+  end
 end

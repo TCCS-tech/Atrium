@@ -90,9 +90,9 @@
           </li>
         </ul>
 
-        <%= form_with url: admin_root_path, method: :get, class: "d-flex flex-wrap gap-2" do |f| %>
+        <%= form_with url: admin_root_path, method: :get, class: "d-flex flex-wrap align-items-center gap-2" do |f| %>
           <%= hidden_field_tag :filter, @filter %>
-          <%= f.text_field :q, value: @query, class: "form-control", placeholder: "Search visitor, company, phone..." %>
+          <%= f.text_field :q, value: @query, class: "form-control", style: "width: 220px;", placeholder: "Search visitor, company, phone..." %>
           <%= f.select :user_type,
                 options_for_select([ [ "All Types", "" ] ] + User::USER_TYPES.map { |t| [ t.titleize, t ] }, @user_type),
                 {},
@@ -102,6 +102,9 @@
                 {},
                 class: "form-select", style: "width: auto;" %>
           <%= f.submit "Filter", class: "btn btn-tccs-primary" %>
+          <% if @query.present? || @user_type.present? || @location.present? %>
+            <%= link_to "Clear", admin_root_path(filter: @filter), class: "btn btn-outline-secondary" %>
+          <% end %>
         <% end %>
       </div>
     </div>

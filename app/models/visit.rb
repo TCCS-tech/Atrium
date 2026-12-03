@@ -14,8 +14,8 @@ class Visit < ApplicationRecord
 
   scope :on_campus, -> { where(status: "checked_in") }
   scope :pending_alerts, -> { where(status: "pending_review") }
-  scope :today, -> { where(created_at: Time.zone.now.all_day) }
-  scope :recent, -> { order(Arel.sql("COALESCE(checked_in_at, created_at) DESC")) }
+  scope :today, -> { where(visits: { created_at: Time.zone.now.all_day }) }
+  scope :recent, -> { order(Arel.sql("COALESCE(visits.checked_in_at, visits.created_at) DESC")) }
 
   after_create_commit :broadcast_admin_create
   after_update_commit :broadcast_admin_update

@@ -21,11 +21,12 @@ test:
   username: <%= ENV.fetch("DATABASE_USERNAME", "atrium") %>
   password: <%= ENV.fetch("DATABASE_PASSWORD", "atrium_dev_password") %>
 
-# Production targets Neon PostgreSQL via DATABASE_URL
+# Production targets Neon PostgreSQL via DATABASE_URL (use Direct non-pooled endpoint)
 production:
   primary: &primary_production
     <<: *default
     url: <%= ENV["DATABASE_URL"] %>
+    schema_search_path: <%= ENV.fetch("DATABASE_SCHEMA", "atrium") %>
   cache:
     <<: *primary_production
     migrations_paths: db/cache_migrate
