@@ -1,22 +1,36 @@
 <% content_for :title, "First-Time Visitor Registration — Atrium" %>
+<% content_for :body_class, "kiosk-home-body" %>
 <% content_for :head do %>
   <meta name="turbo-cache-control" content="no-cache">
 <% end %>
 
-<div class="container py-4" style="max-width: 760px;">
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="h3 fw-bold tccs-navy mb-0">First-Time Visitor Registration</h1>
-    <%= link_to "Cancel", kiosk_root_path, class: "btn btn-outline-secondary" %>
-  </div>
+<% accent_type = @visitor.user_type == "vendor" ? "vendor" : "guardian" %>
 
-  <div class="card border-0 shadow-sm rounded-4">
-    <div class="card-body p-4">
-      <p class="text-muted mb-4">
-        Welcome! Since this is your first visit, please complete your profile and capture the front of your ID for your visitor badge.
+<main class="kiosk-home kiosk-register kiosk-accent-<%= accent_type %>">
+  <div class="kiosk-register-inner">
+    <div class="kiosk-scan-topbar">
+      <%= link_to kiosk_root_path, class: "kiosk-glass-pill" do %>
+        <%= kiosk_icon :chevron_left, stroke_width: 2.5 %>
+        <span>Cancel</span>
+      <% end %>
+
+      <span class="kiosk-glass-pill kiosk-status-pill">
+        <%= kiosk_icon(accent_type.to_sym, stroke_width: 1.9) %>
+        <span><%= kiosk_visitor_type_label(@visitor.user_type) %></span>
+      </span>
+    </div>
+
+    <header class="kiosk-register-header">
+      <p class="kiosk-home-eyebrow">First-Time Visitor Registration</p>
+      <h1 class="kiosk-scan-title">Complete your profile</h1>
+      <p class="kiosk-scan-lede">
+        Welcome! Confirm your details and capture the front of your ID for your visitor badge.
       </p>
+    </header>
 
+    <section class="kiosk-register-card" aria-label="Visitor registration form">
       <% if @visitor.errors.any? %>
-        <div class="alert alert-danger">
+        <div class="alert alert-danger kiosk-register-errors" role="alert">
           <ul class="mb-0">
             <% @visitor.errors.full_messages.each do |msg| %>
               <li><%= msg %></li>
@@ -25,87 +39,131 @@
         </div>
       <% end %>
 
-      <%= form_with model: @visitor, url: kiosk_registrations_path, method: :post, multipart: true, data: { controller: "kiosk-location", kiosk_location_initial_value: (@location.presence || session[:kiosk_location]).to_s } do |f| %>
+      <%= form_with model: @visitor,
+            url: kiosk_registrations_path,
+            method: :post,
+            multipart: true,
+            class: "kiosk-register-form",
+            data: { controller: "kiosk-location", kiosk_location_initial_value: (@location.presence || session[:kiosk_location]).to_s } do |f| %>
         <%= hidden_field_tag :license_number, @license_number %>
         <%= hidden_field_tag :location, @location.presence || session[:kiosk_location], data: { kiosk_location_target: "input" } %>
         <%= f.hidden_field :license_state %>
 
-        <div class="row g-3 mb-4">
-          <div class="col-12 col-md-6">
-            <%= f.label :firstname, "First Name *", class: "form-label fw-semibold" %>
-            <%= f.text_field :firstname, required: true, class: "form-control form-control-lg" %>
-          </div>
-          <div class="col-12 col-md-6">
-            <%= f.label :lastname, "Last Name *", class: "form-label fw-semibold" %>
-            <%= f.text_field :lastname, required: true, class: "form-control form-control-lg" %>
-          </div>
-          <div class="col-12 col-md-4">
-            <%= f.label :date_of_birth, "Date of Birth", class: "form-label fw-semibold" %>
-            <%= f.date_field :date_of_birth, class: "form-control form-control-lg" %>
-          </div>
-          <div class="col-12 col-md-4">
-            <%= f.label :user_type, "Visitor Type *", class: "form-label fw-semibold" %>
-            <%= f.select :user_type,
-                  User::USER_TYPES.map { |t| [ t.titleize, t ] },
-                  {},
-                  class: "form-select form-select-lg" %>
-          </div>
-          <div class="col-12 col-md-4">
-            <%= f.label :company, "Company / Affiliation", class: "form-label fw-semibold" %>
-            <%= f.text_field :company, class: "form-control form-control-lg", placeholder: "Optional" %>
-          </div>
-          <div class="col-12 col-md-6">
-            <%= f.label :phone, "Mobile Phone (Optional)", class: "form-label fw-semibold" %>
-            <%= f.telephone_field :phone, class: "form-control form-control-lg", placeholder: "(760) 555-0123" %>
-            <div class="form-text">Used for campus safety SMS alerts while you are on site.</div>
-          </div>
-          <div class="col-12 col-md-6">
-            <%= f.label :email, "Email Address (Optional)", class: "form-label fw-semibold" %>
-            <%= f.email_field :email, class: "form-control form-control-lg", placeholder: "you@example.com" %>
-          </div>
-        </div>
-
-        <div class="border rounded-4 p-3 p-md-4 bg-light mb-4" data-controller="photo-capture">
-          <h2 class="h5 fw-bold tccs-navy mb-2">Capture Front of Driver's License / ID</h2>
-          <p class="text-muted small mb-3">
-            We will automatically crop just your portrait photo from the front of your ID for your visitor badge.
-          </p>
-
-          <div class="text-center mb-3">
-            <div data-photo-capture-target="viewport" class="kiosk-scanner-viewport mb-2">
-              <video data-photo-capture-target="video" autoplay playsinline webkit-playsinline muted></video>
-              <div class="kiosk-scanner-guide"></div>
+        <div class="kiosk-register-grid">
+          <div class="kiosk-register-section">
+            <div class="kiosk-section-heading">
+              <span class="kiosk-section-num">1</span>
+              <div>
+                <h2 class="kiosk-section-title">Your Details</h2>
+                <p class="kiosk-section-sub">Fields marked * are required</p>
+              </div>
             </div>
-            <canvas data-photo-capture-target="canvas" class="d-none"></canvas>
-            <img data-photo-capture-target="preview" class="img-fluid rounded-3 border d-none" style="max-height: 280px;" alt="Captured ID preview">
+
+            <div class="row g-3">
+              <div class="col-12 col-sm-6">
+                <%= f.label :firstname, "First Name *", class: "form-label" %>
+                <%= f.text_field :firstname, required: true, autocomplete: "given-name", class: "form-control form-control-lg" %>
+              </div>
+              <div class="col-12 col-sm-6">
+                <%= f.label :lastname, "Last Name *", class: "form-label" %>
+                <%= f.text_field :lastname, required: true, autocomplete: "family-name", class: "form-control form-control-lg" %>
+              </div>
+              <div class="col-12 col-sm-6 col-md-4 col-lg-6">
+                <%= f.label :date_of_birth, "Date of Birth", class: "form-label" %>
+                <%= f.date_field :date_of_birth, class: "form-control form-control-lg" %>
+              </div>
+              <div class="col-12 col-sm-6 col-md-4 col-lg-6">
+                <%= f.label :user_type, "Visitor Type *", class: "form-label" %>
+                <%= f.select :user_type,
+                      User::USER_TYPES.map { |t| [ t.titleize, t ] },
+                      {},
+                      class: "form-select form-select-lg" %>
+              </div>
+              <div class="col-12 col-md-4 col-lg-12">
+                <%= f.label :company, "Company / Affiliation", class: "form-label" %>
+                <%= f.text_field :company, class: "form-control form-control-lg", placeholder: "Optional" %>
+              </div>
+              <div class="col-12 col-sm-6">
+                <%= f.label :phone, "Mobile Phone (Optional)", class: "form-label" %>
+                <%= f.telephone_field :phone, autocomplete: "tel", class: "form-control form-control-lg", placeholder: "(760) 555-0123" %>
+                <div class="form-text">Used for campus safety SMS alerts while on site.</div>
+              </div>
+              <div class="col-12 col-sm-6">
+                <%= f.label :email, "Email Address (Optional)", class: "form-label" %>
+                <%= f.email_field :email, autocomplete: "email", class: "form-control form-control-lg", placeholder: "you@example.com" %>
+              </div>
+            </div>
           </div>
 
-          <div class="d-flex flex-wrap justify-content-center gap-2 mb-3">
-            <button type="button" data-photo-capture-target="startBtn" data-action="photo-capture#startCamera" class="btn btn-tccs-primary">
-              Open Camera
-            </button>
-            <button type="button" data-photo-capture-target="snapBtn" data-action="photo-capture#capture" class="btn btn-success d-none">
-              Take Photo
-            </button>
-            <button type="button" data-photo-capture-target="retakeBtn" data-action="photo-capture#startCamera" class="btn btn-outline-secondary d-none">
-              Retake Photo
-            </button>
-          </div>
+          <div class="kiosk-register-section kiosk-photo-panel" data-controller="photo-capture">
+            <div class="kiosk-section-heading">
+              <span class="kiosk-section-num">2</span>
+              <div>
+                <h2 class="kiosk-section-title">ID Badge Photo</h2>
+                <p class="kiosk-section-sub">We'll automatically crop your portrait from the front of your ID.</p>
+              </div>
+            </div>
 
-          <div>
-            <%= f.label :license_front_image, "Or upload / take photo directly", class: "form-label small text-muted" %>
-            <%= f.file_field :license_front_image,
-                  accept: "image/*",
-                  capture: "environment",
-                  class: "form-control",
-                  data: { photo_capture_target: "fileInput", action: "change->photo-capture#previewFile" } %>
+            <div class="kiosk-photo-stage">
+              <div data-photo-capture-target="viewport" class="kiosk-scanner-viewport">
+                <div class="kiosk-scanner-idle" aria-hidden="true">
+                  <%= kiosk_icon :camera, stroke_width: 1.5 %>
+                  <span>Position front of ID</span>
+                </div>
+                <video data-photo-capture-target="video" autoplay playsinline webkit-playsinline muted></video>
+                <div class="kiosk-scanner-guide"></div>
+              </div>
+              <canvas data-photo-capture-target="canvas" class="d-none"></canvas>
+              <img data-photo-capture-target="preview" class="kiosk-photo-preview d-none" alt="Captured ID preview">
+            </div>
+
+            <div class="kiosk-photo-actions">
+              <button type="button"
+                      data-photo-capture-target="startBtn"
+                      data-action="photo-capture#startCamera"
+                      class="kiosk-btn kiosk-btn-primary">
+                <%= kiosk_icon :camera %>
+                Open Camera
+              </button>
+              <button type="button"
+                      data-photo-capture-target="snapBtn"
+                      data-action="photo-capture#capture"
+                      class="kiosk-btn kiosk-btn-capture d-none">
+                <%= kiosk_icon :camera %>
+                Take Photo
+              </button>
+              <button type="button"
+                      data-photo-capture-target="retakeBtn"
+                      data-action="photo-capture#startCamera"
+                      class="kiosk-btn kiosk-btn-ghost d-none">
+                <%= kiosk_icon :refresh %>
+                Retake Photo
+              </button>
+              <label class="kiosk-btn kiosk-btn-ghost">
+                <%= kiosk_icon :image %>
+                Upload Photo
+                <%= f.file_field :license_front_image,
+                      accept: "image/*",
+                      capture: "environment",
+                      class: "d-none",
+                      data: { photo_capture_target: "fileInput", action: "change->photo-capture#previewFile" } %>
+              </label>
+            </div>
           </div>
         </div>
 
-        <div class="d-grid">
-          <%= f.submit "Complete Registration & Sign In", class: "btn btn-tccs-accent btn-lg py-3 fw-bold" %>
+        <div class="kiosk-register-submit">
+          <button type="submit" class="kiosk-btn kiosk-btn-primary">
+            Complete Registration &amp; Sign In
+            <%= kiosk_icon :arrow_right, stroke_width: 2.25 %>
+          </button>
         </div>
       <% end %>
-    </div>
+    </section>
+
+    <footer class="kiosk-home-footer">
+      <%= kiosk_icon :shield, class: "kiosk-footer-icon" %>
+      Your information is used only for campus visitor safety and badge printing.
+    </footer>
   </div>
-</div>
+</main>

@@ -582,6 +582,7 @@ body {
   .kiosk-glass-pill,
   .kiosk-btn,
   .kiosk-scanner-idle,
+  .kiosk-scanner-guide,
   .kiosk-barcode-guide {
     transition: none;
   }
@@ -1060,6 +1061,478 @@ body {
   .kiosk-scan-steps {
     display: none;
   }
+}
+
+/* Kiosk First-Time Registration — shares kiosk home & scan look */
+.kiosk-register-inner {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: clamp(0.85rem, 2.5vh, 1.75rem) clamp(1rem, 4vw, 2.5rem) max(1.5rem, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1rem, 2.5vh, 1.6rem);
+}
+
+.kiosk-status-pill {
+  cursor: default;
+  pointer-events: none;
+}
+
+.kiosk-status-pill svg {
+  color: var(--tccs-gold);
+}
+
+.kiosk-register-header {
+  text-align: center;
+}
+
+.kiosk-register-header .kiosk-home-eyebrow {
+  margin-bottom: 0.35rem;
+}
+
+.kiosk-register-header .kiosk-scan-lede {
+  margin: 0 auto;
+}
+
+.kiosk-register-card {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: clamp(1.15rem, 3vw, 2rem);
+  border-radius: 1.5rem;
+  border-top: 5px solid var(--kiosk-accent);
+  background: #fff;
+  color: var(--tccs-navy);
+  box-shadow:
+    0 24px 48px -16px rgba(0, 0, 0, 0.55),
+    0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+.kiosk-register-errors {
+  border: 0;
+  border-radius: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.kiosk-register-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.kiosk-register-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+.kiosk-register-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.kiosk-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.kiosk-section-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 0.75rem;
+  background: linear-gradient(140deg, var(--kiosk-accent-2) 0%, var(--kiosk-accent) 100%);
+  color: #fff;
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+.kiosk-section-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--tccs-navy);
+}
+
+.kiosk-section-sub {
+  margin: 0.1rem 0 0;
+  font-size: 0.84rem;
+  color: #6b7588;
+}
+
+.kiosk-register-card .form-label {
+  margin-bottom: 0.35rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #5b6577;
+}
+
+.kiosk-register-card .form-control,
+.kiosk-register-card .form-select {
+  border-radius: 0.85rem;
+  border-color: #dfe4ec;
+  background-color: #f8fafc;
+  font-size: 1.02rem;
+}
+
+.kiosk-register-card .form-control:focus,
+.kiosk-register-card .form-select:focus {
+  background-color: #fff;
+  border-color: var(--kiosk-accent-2);
+  box-shadow: 0 0 0 0.25rem var(--kiosk-accent-ring);
+}
+
+.kiosk-register-card .form-text {
+  font-size: 0.78rem;
+  color: #7a8496;
+}
+
+.kiosk-photo-panel {
+  padding: 1.1rem;
+  border-radius: 1.2rem;
+  background: #f5f7fb;
+  border: 1px solid #e6ebf2;
+}
+
+.kiosk-photo-stage {
+  text-align: center;
+}
+
+.kiosk-photo-panel .kiosk-scanner-viewport {
+  max-width: 480px;
+  aspect-ratio: 16 / 10;
+  border-radius: 1rem;
+  background: radial-gradient(circle at 50% 40%, #16233a 0%, #0b1220 75%);
+}
+
+.kiosk-photo-panel .kiosk-scanner-viewport video {
+  position: relative;
+  z-index: 1;
+}
+
+.kiosk-photo-panel .kiosk-scanner-guide {
+  z-index: 2;
+  transition: opacity 0.2s ease;
+}
+
+.kiosk-photo-panel:has([data-photo-capture-target="startBtn"]:not(.d-none)) .kiosk-scanner-guide {
+  opacity: 0;
+}
+
+.kiosk-photo-panel:has([data-photo-capture-target="startBtn"].d-none) .kiosk-scanner-idle {
+  opacity: 0;
+}
+
+.kiosk-photo-preview {
+  width: 100%;
+  max-height: 260px;
+  object-fit: contain;
+  border-radius: 1rem;
+  border: 1px solid #dfe4ec;
+  background: #0b1220;
+}
+
+.kiosk-photo-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.kiosk-photo-actions .kiosk-btn {
+  min-height: 52px;
+  font-size: 0.98rem;
+  padding: 0.65rem 1rem;
+}
+
+.kiosk-btn-capture {
+  color: #fff;
+  background: linear-gradient(140deg, #1ea97c 0%, #13805d 100%);
+  box-shadow: 0 12px 24px -12px #13805d;
+}
+
+.kiosk-btn-capture:hover {
+  color: #fff;
+  filter: brightness(1.06);
+}
+
+.kiosk-register-submit {
+  padding-top: 0.25rem;
+}
+
+/* iPad landscape & desktop: side-by-side details + ID photo */
+@media (min-width: 992px) {
+  .kiosk-register-card {
+    max-width: none;
+    padding: 1.75rem 2rem;
+  }
+
+  .kiosk-register-grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+    align-items: start;
+    gap: 2rem;
+  }
+
+  .kiosk-photo-panel {
+    height: 100%;
+    justify-content: space-between;
+  }
+
+  .kiosk-photo-panel .kiosk-scanner-viewport {
+    aspect-ratio: 4 / 3;
+  }
+}
+
+@media (max-width: 479.98px) {
+  .kiosk-photo-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Kiosk Visit Status (checked-in / already-in / denied / completed / alert) */
+.kiosk-visit-inner {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: clamp(1.25rem, 4vh, 2.75rem) clamp(1rem, 4vw, 2rem) max(1.25rem, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(1rem, 3vh, 1.5rem);
+}
+
+.kiosk-visit-card {
+  --visit-tone: #13805d;
+  --visit-tone-bg: rgba(19, 128, 93, 0.12);
+  width: 100%;
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border-radius: 1.5rem;
+  border-top: 5px solid var(--visit-tone);
+  background: #fff;
+  color: var(--tccs-navy);
+  text-align: center;
+  box-shadow:
+    0 24px 48px -16px rgba(0, 0, 0, 0.55),
+    0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+.kiosk-visit-card-info {
+  --visit-tone: #1f4a80;
+  --visit-tone-bg: rgba(31, 74, 128, 0.1);
+}
+
+.kiosk-visit-card-denied {
+  --visit-tone: var(--tccs-red);
+  --visit-tone-bg: rgba(179, 27, 27, 0.1);
+}
+
+.kiosk-visit-status-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 1rem;
+  border-radius: 50%;
+  color: var(--visit-tone);
+  background: var(--visit-tone-bg);
+}
+
+.kiosk-visit-status-icon svg {
+  width: 34px;
+  height: 34px;
+}
+
+.kiosk-visit-eyebrow {
+  margin: 0 0 0.3rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--visit-tone);
+}
+
+.kiosk-visit-title {
+  margin: 0 0 0.45rem;
+  font-size: clamp(1.65rem, 4.5vw, 2.25rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--tccs-navy);
+}
+
+.kiosk-visit-lede {
+  max-width: 30rem;
+  margin: 0 auto 1.4rem;
+  font-size: clamp(0.98rem, 2vw, 1.08rem);
+  line-height: 1.5;
+  color: #5b6577;
+}
+
+.kiosk-visit-lede strong {
+  color: var(--tccs-navy);
+}
+
+.kiosk-visit-pass {
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.2rem;
+  border-radius: 1.1rem;
+  background: #f5f7fb;
+  border: 1px solid #e6ebf2;
+  text-align: left;
+}
+
+.kiosk-visit-pass-with-photo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+}
+
+.kiosk-visit-photo-wrap {
+  display: flex;
+  justify-content: center;
+}
+
+.kiosk-visit-photo {
+  width: 112px;
+  height: 128px;
+  object-fit: cover;
+  border-radius: 0.9rem;
+  border: 3px solid #fff;
+  box-shadow: 0 8px 20px -8px rgba(12, 35, 64, 0.35);
+}
+
+.kiosk-visit-details {
+  margin: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.kiosk-visit-details > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid #e6ebf2;
+}
+
+.kiosk-visit-details > div:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.kiosk-visit-details dt {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #6b7588;
+}
+
+.kiosk-visit-details dd {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--tccs-navy);
+  text-align: right;
+}
+
+.kiosk-visit-actions {
+  display: grid;
+  gap: 0.75rem;
+}
+
+@media (min-width: 560px) {
+  .kiosk-visit-pass-with-photo {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+}
+
+/* Polished Front-Desk Security Alert Screen */
+.kiosk-alert-inner {
+  width: 100%;
+  max-width: 640px;
+}
+
+.kiosk-alert-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 84px;
+  margin-bottom: 1.15rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  border: 2px solid rgba(255, 255, 255, 0.35);
+}
+
+.kiosk-alert-badge svg {
+  width: 42px;
+  height: 42px;
+}
+
+.kiosk-alert-eyebrow {
+  margin: 0 0 0.45rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.kiosk-alert-title {
+  margin: 0 0 0.85rem;
+  font-size: clamp(2rem, 5.5vw, 3.25rem);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+}
+
+.kiosk-alert-lede {
+  margin: 0 auto 1.5rem;
+  max-width: 34rem;
+  font-size: clamp(1.05rem, 2.2vw, 1.25rem);
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.kiosk-alert-card {
+  margin: 0 auto 1.5rem;
+  padding: 1.1rem 1.35rem;
+  border-radius: 1.15rem;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.kiosk-alert-name {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.kiosk-alert-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  font-size: 0.92rem;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.kiosk-alert-pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fde047;
+  box-shadow: 0 0 0 4px rgba(253, 224, 71, 0.28);
 }
 
 .kiosk-fit-screen {

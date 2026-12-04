@@ -1,6 +1,5 @@
 <% content_for :title, "Sign-In Status — Atrium" %>
+<% content_for :body_class, "kiosk-home-body" %>
 <%= turbo_stream_from "kiosk_visit_#{@visit.id}" %>
 
-<div id="kiosk_visit_status">
-  <%= render "kiosk/visits/status", visit: @visit, already_signed_in: params[:already_signed_in] == "1" %>
-</div>
+<%= render "kiosk/visits/status", visit: @visit, already_signed_in: params[:already_signed_in] == "1" %>

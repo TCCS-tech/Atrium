@@ -84,6 +84,7 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
     }
     assert_redirected_to new_kiosk_registration_path
     follow_redirect!
+    assert_select "main.kiosk-accent-vendor"
     assert_select "select[name='user[user_type]'] option[selected][value=vendor]"
   end
 
