@@ -68,6 +68,7 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
     get new_kiosk_check_in_path(visitor_type: "vendor")
     assert_response :success
     assert_includes response.body, "Vendor / Contractor Sign In"
+    assert_select "main.kiosk-accent-vendor"
     assert_select "input[type=hidden][name='scan[visitor_type]'][value=vendor]"
 
     get new_kiosk_check_in_path(visitor_type: "employee")

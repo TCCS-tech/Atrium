@@ -583,6 +583,463 @@ body {
   }
 }
 
+/* Kiosk Scan ID (check-in) — shares the kiosk home look */
+.kiosk-accent-guardian {
+  --kiosk-accent: var(--tccs-navy);
+  --kiosk-accent-2: #1f4a80;
+  --kiosk-accent-ring: rgba(31, 74, 128, 0.18);
+}
+
+.kiosk-accent-vendor {
+  --kiosk-accent: var(--tccs-red);
+  --kiosk-accent-2: #d8423b;
+  --kiosk-accent-ring: rgba(179, 27, 27, 0.16);
+}
+
+.kiosk-scan-inner {
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: clamp(0.85rem, 2.5vh, 1.75rem) clamp(1rem, 4vw, 2.5rem) max(1rem, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1rem, 2.5vh, 1.75rem);
+}
+
+.kiosk-scan-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.kiosk-glass-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 46px;
+  margin: 0;
+  padding: 0 1.15rem 0 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.kiosk-glass-pill:hover,
+.kiosk-glass-pill:active {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.kiosk-glass-pill:focus-within,
+.kiosk-glass-pill:focus-visible {
+  outline: 3px solid var(--tccs-gold);
+  outline-offset: 3px;
+}
+
+.kiosk-glass-pill svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.kiosk-location-pill svg {
+  color: var(--tccs-gold);
+}
+
+.kiosk-location-pill select {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  outline: 0;
+  padding: 0 1.35rem 0 0;
+  background: transparent url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3e%3cpath d='m6 9 6 6 6-6'/%3e%3c/svg%3e") no-repeat right center / 14px;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kiosk-location-pill option {
+  color: #0c2340;
+}
+
+.kiosk-scan-layout {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  gap: clamp(1rem, 3vh, 2rem);
+}
+
+.kiosk-scan-header {
+  text-align: center;
+}
+
+.kiosk-scan-header .kiosk-home-eyebrow {
+  margin-bottom: 0.35rem;
+}
+
+.kiosk-scan-icon {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 1rem;
+  border-radius: 1.1rem;
+  color: #fff;
+  background: linear-gradient(140deg, var(--kiosk-accent-2) 0%, var(--kiosk-accent) 100%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 14px 28px -12px rgba(0, 0, 0, 0.6);
+}
+
+.kiosk-scan-icon svg {
+  width: 32px;
+  height: 32px;
+}
+
+.kiosk-scan-title {
+  margin: 0 0 0.4rem;
+  font-size: clamp(1.9rem, 5vw, 2.75rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+.kiosk-scan-lede {
+  max-width: 30rem;
+  margin: 0 auto;
+  font-size: clamp(0.98rem, 2vw, 1.1rem);
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.kiosk-scan-lede strong {
+  color: #fff;
+}
+
+.kiosk-scan-steps {
+  display: none;
+  gap: 0.8rem;
+  margin: 1.5rem auto 0;
+  padding: 0;
+  max-width: 28rem;
+  list-style: none;
+  text-align: left;
+  color: rgba(255, 255, 255, 0.82);
+  line-height: 1.4;
+}
+
+.kiosk-scan-steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.kiosk-scan-steps strong {
+  color: #fff;
+}
+
+.kiosk-scan-steps span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(200, 162, 75, 0.55);
+  color: var(--tccs-gold);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.kiosk-scan-card {
+  display: grid;
+  gap: 0.85rem;
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: clamp(0.85rem, 2.5vw, 1.35rem);
+  border-radius: 1.5rem;
+  background: #fff;
+  color: var(--tccs-navy);
+  box-shadow:
+    0 24px 48px -16px rgba(0, 0, 0, 0.55),
+    0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+.kiosk-scan-card .kiosk-scanner-viewport {
+  max-width: none;
+  border-radius: 1rem;
+  background: radial-gradient(circle at 50% 40%, #16233a 0%, #0b1220 75%);
+}
+
+.kiosk-scan-card .kiosk-scanner-viewport video {
+  position: relative;
+  z-index: 1;
+}
+
+.kiosk-scan-card .kiosk-barcode-guide {
+  z-index: 2;
+  transition: opacity 0.2s ease;
+}
+
+.kiosk-scanner-idle {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  transition: opacity 0.2s ease;
+}
+
+.kiosk-scanner-idle svg {
+  width: 48px;
+  height: 48px;
+}
+
+/* Idle until the camera starts (the scanner hides the Start button while live) */
+.kiosk-scan-card:has([data-barcode-scanner-target="startButton"]:not(.d-none)) .kiosk-barcode-guide {
+  opacity: 0;
+}
+
+.kiosk-scan-card:has([data-barcode-scanner-target="startButton"].d-none) .kiosk-scanner-idle {
+  opacity: 0;
+}
+
+.kiosk-scan-card [data-barcode-scanner-target="status"] {
+  margin: 0 !important;
+  border: 0;
+  border-radius: 0.9rem;
+  font-weight: 500;
+  text-align: center;
+}
+
+.kiosk-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 60px;
+  margin: 0;
+  padding: 0.75rem 1.25rem;
+  border: 0;
+  border-radius: 999px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.15s ease, background-color 0.15s ease, filter 0.15s ease;
+}
+
+.kiosk-btn svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+}
+
+.kiosk-btn:active {
+  transform: scale(0.985);
+}
+
+.kiosk-btn:focus-visible {
+  outline: 4px solid var(--tccs-gold);
+  outline-offset: 3px;
+}
+
+.kiosk-btn-primary {
+  color: #fff;
+  background: linear-gradient(140deg, var(--kiosk-accent-2) 0%, var(--kiosk-accent) 100%);
+  box-shadow: 0 14px 28px -14px var(--kiosk-accent);
+}
+
+.kiosk-btn-primary:hover {
+  color: #fff;
+  filter: brightness(1.08);
+}
+
+.kiosk-btn-stop {
+  color: var(--tccs-red);
+  background: #fff;
+  border: 2px solid rgba(179, 27, 27, 0.35);
+}
+
+.kiosk-btn-stop:hover {
+  background: #fdf2f2;
+}
+
+.kiosk-btn-ghost {
+  min-height: 54px;
+  font-size: 1rem;
+  color: var(--tccs-navy);
+  background: #f2f5f9;
+  border: 1px solid #e3e8ef;
+}
+
+.kiosk-btn-ghost:hover {
+  color: var(--tccs-navy);
+  background: #e8edf4;
+}
+
+.kiosk-scan-alt {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.kiosk-footer-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--tccs-gold);
+}
+
+/* Manual entry modal */
+.kiosk-home-body .modal-backdrop.show {
+  opacity: 0.7;
+}
+
+.kiosk-modal .modal-content {
+  border: 0;
+  border-radius: 1.5rem;
+  overflow: hidden;
+  box-shadow: 0 40px 80px -20px rgba(0, 0, 0, 0.6);
+}
+
+.kiosk-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.5rem 1.5rem 0.5rem;
+  border-top: 5px solid var(--kiosk-accent);
+}
+
+.kiosk-modal-eyebrow {
+  margin: 0 0 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8a94a6;
+}
+
+.kiosk-modal-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  color: var(--tccs-navy);
+}
+
+.kiosk-modal-body {
+  padding: 1rem 1.5rem 1.5rem;
+}
+
+.kiosk-modal .form-label {
+  margin-bottom: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #5b6577;
+}
+
+.kiosk-modal .form-control {
+  border-radius: 0.85rem;
+  border-color: #dfe4ec;
+  background-color: #f8fafc;
+}
+
+.kiosk-modal .form-control:focus {
+  background-color: #fff;
+  border-color: var(--kiosk-accent-2);
+  box-shadow: 0 0 0 0.25rem var(--kiosk-accent-ring);
+}
+
+/* Phones: wider camera crop so the whole flow fits on one screen */
+@media (max-width: 719.98px) {
+  .kiosk-scan-card .kiosk-scanner-viewport {
+    aspect-ratio: 16 / 10;
+  }
+
+  .kiosk-btn-ghost {
+    gap: 0.45rem;
+    padding: 0.75rem 0.8rem;
+    font-size: 0.95rem;
+  }
+
+  .kiosk-btn-ghost svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* iPad portrait & up */
+@media (min-width: 720px) {
+  .kiosk-scan-icon {
+    display: inline-flex;
+  }
+
+  .kiosk-scan-steps {
+    display: grid;
+  }
+}
+
+/* iPad landscape: instructions left, scanner right */
+@media (min-width: 720px) and (orientation: landscape) {
+  .kiosk-scan-layout {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    align-items: center;
+    gap: clamp(2rem, 4vw, 3.5rem);
+  }
+
+  .kiosk-scan-header {
+    text-align: left;
+  }
+
+  .kiosk-scan-lede {
+    margin: 0;
+  }
+
+  .kiosk-scan-steps {
+    margin: 1.75rem 0 0;
+    max-width: none;
+  }
+
+  .kiosk-scan-card {
+    max-width: none;
+  }
+
+  .kiosk-scan-card .kiosk-scanner-viewport-fit {
+    max-height: 44dvh;
+  }
+}
+
+/* Short screens (landscape phones) */
+@media (max-height: 560px) {
+  .kiosk-scan-icon,
+  .kiosk-scan-steps {
+    display: none;
+  }
+}
+
 .kiosk-fit-screen {
   min-height: calc(100dvh - 60px);
 }
