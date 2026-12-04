@@ -28,8 +28,8 @@ class UserTest < ActiveSupport::TestCase
     }
     user = User.from_google_omniauth(school_auth)
     assert user.persisted?
-    assert user.user?
+    assert user.admin?
     assert user.can_access_kiosk?
-    assert_not user.can_access_admin?
+    assert user.can_access_admin?
   end
 end

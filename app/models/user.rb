@@ -79,12 +79,9 @@ class User < ApplicationRecord
     uid = auth["uid"].to_s
     user = find_by(google_uid: uid) || find_by("LOWER(email) = ?", email)
 
-    admin_emails = ENV.fetch("ADMIN_EMAILS", "").split(",").map { |e| e.strip.downcase }
-    target_role = admin_emails.include?(email) ? "admin" : "user"
-
     if user
       user.google_uid ||= uid
-      user.role = target_role if user.visitor? || admin_emails.include?(email)
+      user.role = "admin" if user.visitor?
       user.save!
       user
     else
@@ -94,7 +91,7 @@ class User < ApplicationRecord
         firstname: auth.dig("info", "first_name").presence || email.split("@").first.titleize,
         lastname: auth.dig("info", "last_name").presence || "Staff",
         user_type: "employee",
-        role: target_role
+        role: "admin"
       )
     end
   end
