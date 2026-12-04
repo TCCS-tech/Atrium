@@ -578,7 +578,11 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .kiosk-choice,
   .kiosk-choice-cta svg,
-  .kiosk-signout {
+  .kiosk-signout,
+  .kiosk-glass-pill,
+  .kiosk-btn,
+  .kiosk-scanner-idle,
+  .kiosk-barcode-guide {
     transition: none;
   }
 }
@@ -994,11 +998,25 @@ body {
 /* iPad portrait & up */
 @media (min-width: 720px) {
   .kiosk-scan-icon {
-    display: inline-flex;
+    display: flex;
+    margin: 0 auto 0.85rem;
   }
 
   .kiosk-scan-steps {
     display: grid;
+  }
+}
+
+/* iPad portrait: keep scanner card + footer comfortably above the fold */
+@media (min-width: 720px) and (orientation: portrait) {
+  .kiosk-scan-steps {
+    margin-top: 1.1rem;
+    gap: 0.6rem;
+  }
+
+  .kiosk-scan-card .kiosk-scanner-viewport {
+    aspect-ratio: 16 / 10;
+    max-height: 36dvh;
   }
 }
 
@@ -1012,6 +1030,10 @@ body {
 
   .kiosk-scan-header {
     text-align: left;
+  }
+
+  .kiosk-scan-icon {
+    margin: 0 0 1rem;
   }
 
   .kiosk-scan-lede {
