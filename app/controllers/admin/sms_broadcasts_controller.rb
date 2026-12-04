@@ -2,6 +2,7 @@ module Admin
   class SmsBroadcastsController < BaseController
     def index
       @broadcasts = SmsBroadcast.includes(:sender).recent.limit(50)
+      @security_alerts = Visit.includes(:visitor).where("alert_details ? 'security_sms'").recent.limit(30)
       @on_campus_sms_ready_count = User.on_campus.with_phone.count
     end
 

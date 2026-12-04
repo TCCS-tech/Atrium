@@ -30,7 +30,7 @@ class SmsGateway
       "failed"
     end
 
-    { sent_count: sent, failed_count: failed, status: status }
+    { sent_count: sent, failed_count: failed, status: status, adapter: adapter_name }
   end
 
   def deliver_one(to:, body:)
