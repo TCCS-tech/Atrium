@@ -56,6 +56,36 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
     assert_equal "self", visit.checkout_method
   end
 
+  test "kiosk home offers separate guardian and vendor sign in" do
+    post dev_login_path(role: "user")
+
+    get kiosk_root_path
+    assert_response :success
+    assert_select "a[href=?]", new_kiosk_check_in_path(visitor_type: "guardian"), text: /Parent or Guardian/
+    assert_select "a[href=?]", new_kiosk_check_in_path(visitor_type: "vendor"), text: /Vendor or Contractor/
+    assert_select "a[href=?]", new_kiosk_check_out_path
+
+    get new_kiosk_check_in_path(visitor_type: "vendor")
+    assert_response :success
+    assert_includes response.body, "Vendor / Contractor Sign In"
+    assert_select "input[type=hidden][name='scan[visitor_type]'][value=vendor]"
+
+    get new_kiosk_check_in_path(visitor_type: "employee")
+    assert_includes response.body, "Visitor Sign In"
+    assert_select "input[name='scan[visitor_type]']", count: 0
+  end
+
+  test "vendor sign in preselects vendor type on first-time registration" do
+    post dev_login_path(role: "user")
+
+    post kiosk_check_ins_path, params: {
+      scan: { firstname: "Dana", lastname: "Cruz", license_number: "V55555", license_state: "CA", visitor_type: "vendor" }
+    }
+    assert_redirected_to new_kiosk_registration_path
+    follow_redirect!
+    assert_select "select[name='user[user_type]'] option[selected][value=vendor]"
+  end
+
   test "first-time visitor registration flow" do
     post dev_login_path(role: "user")
 

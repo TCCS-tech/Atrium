@@ -77,16 +77,510 @@ body {
   color: #fff;
 }
 
-/* Kiosk Touch-First Styles */
-.kiosk-action-card {
-  min-height: 220px;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-  cursor: pointer;
+/* Kiosk Home — touch-first welcome screen (phone, iPad portrait & landscape) */
+.kiosk-home-body {
+  background-color: var(--tccs-navy-dark);
+  -webkit-tap-highlight-color: transparent;
 }
 
-.kiosk-action-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 1rem 2rem rgba(12, 35, 64, 0.15) !important;
+.kiosk-home {
+  position: relative;
+  isolation: isolate;
+  min-height: calc(100dvh - 59px);
+  display: flex;
+  overflow: hidden;
+  color: #fff;
+  background:
+    radial-gradient(120% 70% at 50% -10%, rgba(42, 82, 140, 0.55) 0%, transparent 60%),
+    radial-gradient(60% 50% at 100% 100%, rgba(179, 27, 27, 0.22) 0%, transparent 70%),
+    radial-gradient(50% 40% at 0% 90%, rgba(200, 162, 75, 0.12) 0%, transparent 70%),
+    linear-gradient(180deg, #0f2a4d 0%, var(--tccs-navy) 45%, var(--tccs-navy-dark) 100%);
+}
+
+/* Subtle fine-grid texture for depth */
+.kiosk-home::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at 50% 30%, #000 0%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 30%, #000 0%, transparent 75%);
+}
+
+.kiosk-home-inner {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: clamp(1.25rem, 4vh, 3rem) clamp(1rem, 4vw, 2.5rem) max(1.25rem, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(1.25rem, 3.5vh, 2.25rem);
+}
+
+.kiosk-home-header {
+  text-align: center;
+}
+
+.kiosk-home-logo {
+  display: block;
+  height: clamp(84px, 15vh, 148px);
+  width: auto;
+  margin: 0 auto clamp(0.75rem, 2.5vh, 1.5rem);
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.35));
+}
+
+.kiosk-home-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--tccs-gold);
+}
+
+.kiosk-home-eyebrow::before,
+.kiosk-home-eyebrow::after {
+  content: "";
+  width: 28px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.6;
+}
+
+.kiosk-home-title {
+  margin: 0 0 0.5rem;
+  font-size: clamp(1.85rem, 5.2vw, 3.1rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+}
+
+.kiosk-home-lede {
+  max-width: 34rem;
+  margin: 0 auto;
+  font-size: clamp(0.98rem, 2vw, 1.15rem);
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* Visitor type choice cards */
+.kiosk-home-choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(0.85rem, 2.5vw, 1.5rem);
+}
+
+.kiosk-choice {
+  --choice-accent: var(--tccs-navy);
+  --choice-accent-2: #1f4a80;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.15rem 1.15rem 1.15rem 1.25rem;
+  border-radius: 1.35rem;
+  background: #fff;
+  color: var(--tccs-navy);
+  text-decoration: none;
+  overflow: hidden;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.6) inset,
+    0 24px 48px -16px rgba(0, 0, 0, 0.55),
+    0 4px 12px rgba(0, 0, 0, 0.18);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  touch-action: manipulation;
+}
+
+.kiosk-choice::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  background: linear-gradient(180deg, var(--choice-accent-2), var(--choice-accent));
+}
+
+.kiosk-choice-vendor {
+  --choice-accent: var(--tccs-red);
+  --choice-accent-2: #d8423b;
+}
+
+.kiosk-choice:focus-visible {
+  outline: 4px solid var(--tccs-gold);
+  outline-offset: 4px;
+}
+
+.kiosk-choice:active {
+  transform: scale(0.985);
+}
+
+@media (hover: hover) {
+  .kiosk-choice:hover {
+    color: var(--tccs-navy);
+    transform: translateY(-4px);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.6) inset,
+      0 32px 60px -18px rgba(0, 0, 0, 0.6),
+      0 6px 16px rgba(0, 0, 0, 0.2);
+  }
+
+  .kiosk-choice:hover .kiosk-choice-cta svg {
+    transform: translateX(4px);
+  }
+}
+
+.kiosk-choice-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 1rem;
+  color: #fff;
+  background: linear-gradient(140deg, var(--choice-accent-2) 0%, var(--choice-accent) 100%);
+  box-shadow: 0 10px 20px -8px var(--choice-accent);
+}
+
+.kiosk-choice-icon svg {
+  width: 30px;
+  height: 30px;
+}
+
+.kiosk-choice-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.kiosk-choice-kicker {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #8a94a6;
+}
+
+.kiosk-choice-title {
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  color: var(--tccs-navy);
+}
+
+.kiosk-choice-text {
+  margin-top: 0.2rem;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: #5b6577;
+}
+
+.kiosk-choice-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  color: #fff;
+  font-weight: 700;
+  background: var(--choice-accent);
+}
+
+.kiosk-choice-cta svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  transition: transform 0.18s ease;
+}
+
+.kiosk-choice-cta-label {
+  display: none;
+}
+
+/* Sign-out bar */
+.kiosk-signout {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.9rem 1rem 0.9rem 1.1rem;
+  border-radius: 1.1rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #fff;
+  text-decoration: none;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+  touch-action: manipulation;
+}
+
+.kiosk-signout:hover,
+.kiosk-signout:active {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.kiosk-signout:focus-visible {
+  outline: 4px solid var(--tccs-gold);
+  outline-offset: 4px;
+}
+
+.kiosk-signout-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 0.8rem;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.kiosk-signout-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.kiosk-signout-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.kiosk-signout-title {
+  font-weight: 700;
+  font-size: 1.02rem;
+}
+
+.kiosk-signout-sub {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.kiosk-signout-cta {
+  flex-shrink: 0;
+  padding: 0.65rem 1.2rem;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--tccs-navy);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.kiosk-home-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  text-align: center;
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.kiosk-home-footer-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #3ecf8e;
+  box-shadow: 0 0 0 4px rgba(62, 207, 142, 0.18);
+}
+
+/* iPad portrait & up: side-by-side tall cards */
+@media (min-width: 720px) {
+  .kiosk-home-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kiosk-choice {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.25rem;
+    padding: clamp(1.5rem, 3.2vh, 2.25rem);
+    min-height: clamp(300px, 34vh, 400px);
+  }
+
+  .kiosk-choice::before {
+    inset: 0 0 auto 0;
+    width: auto;
+    height: 5px;
+    background: linear-gradient(90deg, var(--choice-accent), var(--choice-accent-2));
+  }
+
+  .kiosk-choice-icon {
+    width: 76px;
+    height: 76px;
+    border-radius: 1.25rem;
+  }
+
+  .kiosk-choice-icon svg {
+    width: 38px;
+    height: 38px;
+  }
+
+  .kiosk-choice-title {
+    font-size: clamp(1.55rem, 2.6vw, 1.95rem);
+  }
+
+  .kiosk-choice-text {
+    margin-top: 0.4rem;
+    font-size: 1.02rem;
+  }
+
+  .kiosk-choice-cta {
+    margin-top: auto;
+    width: 100%;
+    height: 60px;
+    font-size: 1.15rem;
+    letter-spacing: 0.01em;
+    box-shadow: 0 12px 24px -12px var(--choice-accent);
+  }
+
+  .kiosk-choice-cta-label {
+    display: inline;
+  }
+
+  .kiosk-signout {
+    padding: 1rem 1.15rem 1rem 1.25rem;
+  }
+
+  .kiosk-signout-title {
+    font-size: 1.12rem;
+  }
+
+  .kiosk-signout-cta {
+    padding: 0.8rem 1.75rem;
+    font-size: 1.05rem;
+  }
+
+  .kiosk-home-footer {
+    font-size: 0.88rem;
+  }
+}
+
+/* iPad landscape: icon beside title so everything fits above the fold,
+   even with Safari's toolbars eating ~100px of height */
+@media (min-width: 720px) and (orientation: landscape) {
+  .kiosk-home-inner {
+    gap: clamp(0.9rem, 2.4vh, 1.75rem);
+    padding-top: clamp(0.75rem, 2.5vh, 2rem);
+  }
+
+  .kiosk-home-logo {
+    height: clamp(64px, 11vh, 120px);
+    margin-bottom: clamp(0.5rem, 1.5vh, 1rem);
+  }
+
+  .kiosk-home-lede {
+    max-width: none;
+  }
+
+  .kiosk-choice {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 1.1rem 1.25rem;
+    min-height: 0;
+    padding: clamp(1.25rem, 3vh, 2rem);
+  }
+
+  .kiosk-choice-icon {
+    width: 68px;
+    height: 68px;
+  }
+
+  .kiosk-choice-cta {
+    grid-column: 1 / -1;
+    margin-top: 0.25rem;
+    height: 58px;
+  }
+}
+
+/* Phones: compact horizontal cards so both choices + sign out fit on one screen */
+@media (max-width: 719.98px) {
+  .kiosk-home-logo {
+    height: clamp(64px, 11vh, 104px);
+  }
+
+  .kiosk-choice {
+    gap: 0.85rem;
+    padding: 1rem 0.9rem 1rem 1rem;
+  }
+
+  .kiosk-choice-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 0.9rem;
+  }
+
+  .kiosk-choice-icon svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  .kiosk-choice-kicker {
+    font-size: 0.66rem;
+  }
+
+  .kiosk-choice-title {
+    font-size: 1.15rem;
+  }
+
+  .kiosk-choice-text {
+    font-size: 0.84rem;
+  }
+
+  .kiosk-choice-cta {
+    width: 40px;
+    height: 40px;
+  }
+}
+
+@media (max-width: 380px) {
+  .kiosk-signout-title {
+    white-space: nowrap;
+  }
+
+  .kiosk-signout-sub {
+    display: none;
+  }
+}
+
+/* Short screens (landscape phones / iPad landscape with keyboard) */
+@media (max-height: 560px) {
+  .kiosk-home-logo {
+    height: 64px;
+  }
+
+  .kiosk-home-lede {
+    display: none;
+  }
+
+  .kiosk-choice {
+    min-height: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kiosk-choice,
+  .kiosk-choice-cta svg,
+  .kiosk-signout {
+    transition: none;
+  }
 }
 
 .kiosk-fit-screen {

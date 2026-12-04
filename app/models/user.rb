@@ -2,6 +2,7 @@ require "openssl"
 
 class User < ApplicationRecord
   USER_TYPES = %w[employee vendor guardian].freeze
+  KIOSK_VISITOR_TYPES = %w[guardian vendor].freeze
   ROLES = %w[visitor user admin].freeze
 
   enum :user_type, USER_TYPES.index_by(&:itself), default: "guardian"

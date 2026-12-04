@@ -11,7 +11,9 @@
     <div class="d-flex align-items-center gap-2">
       <%= image_tag "tccs-logo.png", style: "height: 36px; width: auto;", alt: "TCCS" %>
       <div>
-        <h1 class="h5 fw-bold tccs-navy mb-0">Visitor Sign In</h1>
+        <h1 class="h5 fw-bold tccs-navy mb-0">
+          <%= { "guardian" => "Parent / Guardian Sign In", "vendor" => "Vendor / Contractor Sign In" }.fetch(@visitor_type, "Visitor Sign In") %>
+        </h1>
         <div class="text-muted" style="font-size: 0.78rem;">Scan the barcode on the back of your ID</div>
       </div>
     </div>
@@ -77,6 +79,7 @@
         <div class="modal-body p-4">
           <%= form_with url: kiosk_check_ins_path, scope: :scan, method: :post, data: { turbo: false, barcode_scanner_target: "form" } do |f| %>
             <%= f.hidden_field :location, value: session[:kiosk_location].presence || "elementary", data: { kiosk_location_target: "input" } %>
+            <%= f.hidden_field :visitor_type, value: @visitor_type if @visitor_type %>
             <div class="row g-3">
               <div class="col-12 col-sm-6">
                 <%= f.label :firstname, "First Name", class: "form-label fw-semibold" %>

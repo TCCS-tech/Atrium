@@ -11,6 +11,10 @@ module Kiosk
       session[:kiosk_location] = loc if Visit::LOCATIONS.include?(loc)
     end
 
+    def kiosk_visitor_type(value)
+      value.to_s.presence_in(User::KIOSK_VISITOR_TYPES)
+    end
+
     def remember_guest_visit(visit)
       return unless kiosk_guest_mode?
 

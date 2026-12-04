@@ -1,6 +1,7 @@
 module Kiosk
   class CheckInsController < BaseController
     def new
+      @visitor_type = kiosk_visitor_type(params[:visitor_type])
     end
 
     def create
@@ -31,7 +32,7 @@ module Kiosk
     private
 
     def scan_params
-      params.fetch(:scan, {}).permit(:firstname, :lastname, :date_of_birth, :license_number, :license_state, :location)
+      params.fetch(:scan, {}).permit(:firstname, :lastname, :date_of_birth, :license_number, :license_state, :location, :visitor_type)
     end
 
     def parse_date(value)

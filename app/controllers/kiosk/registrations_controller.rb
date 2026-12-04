@@ -6,7 +6,8 @@ module Kiosk
         firstname: pending[:firstname],
         lastname: pending[:lastname],
         date_of_birth: parse_date(pending[:date_of_birth]),
-        license_state: pending[:license_state]
+        license_state: pending[:license_state],
+        user_type: kiosk_visitor_type(pending[:visitor_type]) || "guardian"
       )
       @license_number = pending[:license_number]
       @location = pending[:location]
