@@ -76,7 +76,7 @@ class Visit < ApplicationRecord
     return security_alert_token if security_alert_token.present?
 
     token = SecureRandom.base58(12)
-    update!(security_alert_token: token)
+    update_column(:security_alert_token, token)
     token
   end
 

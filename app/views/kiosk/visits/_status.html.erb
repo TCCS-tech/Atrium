@@ -3,7 +3,8 @@
 
   <% if visit.pending_review? %>
     <main class="kiosk-alert-screen d-flex flex-column align-items-center justify-content-center text-center p-4"
-          data-controller="alert-sound">
+          data-controller="alert-sound visit-status-poll"
+          data-visit-status-poll-url-value="<%= kiosk_visit_path(visit, format: :json) %>">
       <div class="kiosk-alert-inner">
         <span class="kiosk-alert-badge" aria-hidden="true">
           <%= kiosk_icon :alert_triangle, stroke_width: 2 %>
