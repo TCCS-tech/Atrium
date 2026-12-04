@@ -35,6 +35,16 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
     assert visit.checked_in?
     assert_equal "secondary", visit.location
 
+    # Signing in again while already on campus does not create a duplicate visit
+    assert_no_difference "Visit.count" do
+      post kiosk_check_ins_path, params: {
+        scan: { firstname: "Sarah", lastname: "Miller", license_number: "D1234567", license_state: "CA", location: "secondary" }
+      }
+      assert_redirected_to kiosk_visit_path(visit, already_signed_in: 1)
+      follow_redirect!
+      assert_includes response.body, "You're Already Signed In!"
+    end
+
     get visit_badge_path(visit)
     assert_response :success
     assert_includes response.body, "Sarah Miller"

@@ -1,0 +1,29 @@
+<% if pagination && pagination[:total_count] > 0 %>
+  <div class="card-footer bg-white border-top py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div class="small text-muted">
+      Showing <strong><%= pagination[:from] %>&ndash;<%= pagination[:to] %></strong> of <strong><%= pagination[:total_count] %></strong>
+    </div>
+
+    <% if pagination[:total_pages] > 1 %>
+      <nav aria-label="Pagination">
+        <ul class="pagination pagination-sm mb-0">
+          <li class="page-item <%= 'disabled' if pagination[:page] <= 1 %>">
+            <%= link_to "Previous",
+                  url_for(request.query_parameters.merge(page: pagination[:page] - 1)),
+                  class: "page-link" %>
+          </li>
+          <li class="page-item disabled">
+            <span class="page-link text-dark">
+              Page <%= pagination[:page] %> of <%= pagination[:total_pages] %>
+            </span>
+          </li>
+          <li class="page-item <%= 'disabled' if pagination[:page] >= pagination[:total_pages] %>">
+            <%= link_to "Next",
+                  url_for(request.query_parameters.merge(page: pagination[:page] + 1)),
+                  class: "page-link" %>
+          </li>
+        </ul>
+      </nav>
+    <% end %>
+  </div>
+<% end %>

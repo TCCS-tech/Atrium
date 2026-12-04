@@ -31,7 +31,7 @@ module Admin
         scope = scope.where(location: @location)
       end
 
-      @visits = scope.limit(100)
+      @visits = paginate(scope, per_page: 100)
     end
   end
 end

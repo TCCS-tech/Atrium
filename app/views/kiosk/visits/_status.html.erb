@@ -21,15 +21,24 @@
   </div>
 
 <% elsif visit.checked_in? %>
+  <% already_in = local_assigns[:already_signed_in] == true %>
   <div class="container py-5" style="max-width: 640px;">
     <div class="card border-0 shadow-lg rounded-4 text-center p-4 p-md-5 bg-white">
-      <div class="rounded-circle bg-success bg-opacity-10 text-success d-inline-flex align-items-center justify-content-center mx-auto mb-3"
+      <div class="rounded-circle <%= already_in ? 'bg-info bg-opacity-10 text-info' : 'bg-success bg-opacity-10 text-success' %> d-inline-flex align-items-center justify-content-center mx-auto mb-3"
            style="width: 80px; height: 80px;">
-        <span class="display-5 fw-bold">&#10003;</span>
+        <span class="display-5 fw-bold"><%= already_in ? "i" : "&#10003;".html_safe %></span>
       </div>
 
-      <h1 class="h2 fw-bold text-success mb-2">You're Signed In!</h1>
-      <p class="lead text-muted mb-4">Welcome to Tri-City Christian School, <strong><%= visit.visitor.full_name %></strong>.</p>
+      <% if already_in %>
+        <h1 class="h2 fw-bold tccs-navy mb-2">You're Already Signed In!</h1>
+        <p class="lead text-muted mb-4">
+          <strong><%= visit.visitor.full_name %></strong>, you are already signed in on campus
+          (since <%= visit.checked_in_at&.strftime("%-I:%M %p %Z") %>). No new check-in was created.
+        </p>
+      <% else %>
+        <h1 class="h2 fw-bold text-success mb-2">You're Signed In!</h1>
+        <p class="lead text-muted mb-4">Welcome to Tri-City Christian School, <strong><%= visit.visitor.full_name %></strong>.</p>
+      <% end %>
 
       <% if visit.visitor.badge_photo.attached? %>
         <div class="mb-3">

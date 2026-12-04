@@ -14,9 +14,14 @@ module Kiosk
       )
 
       if visitor
-        visit = Visit::CheckIn.perform!(visitor, location: scan[:location])
-        remember_guest_visit(visit)
-        redirect_to kiosk_visit_path(visit)
+        if (existing_visit = visitor.active_visit)
+          remember_guest_visit(existing_visit)
+          redirect_to kiosk_visit_path(existing_visit, already_signed_in: 1)
+        else
+          visit = Visit::CheckIn.perform!(visitor, location: scan[:location])
+          remember_guest_visit(visit)
+          redirect_to kiosk_visit_path(visit)
+        end
       else
         session[:pending_scan] = scan.to_h
         redirect_to new_kiosk_registration_path

@@ -12,7 +12,7 @@ module Admin
       scope = scope.where(user_type: @user_type) if @user_type.present? && User::USER_TYPES.include?(@user_type)
       scope = scope.where(role: @role) if @role.present? && User::ROLES.include?(@role)
 
-      @visitors = scope.limit(200)
+      @visitors = paginate(scope, per_page: 100)
     end
 
     def show
