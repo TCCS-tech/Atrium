@@ -1639,6 +1639,13 @@ body {
   font-size: 0.95rem;
 }
 
+/* Hide hamburger & nav links on Kiosk pages when running as an installed standalone PWA */
+@media (display-mode: standalone) {
+  .kiosk-pwa-hide-nav .kiosk-pwa-hide-control {
+    display: none !important;
+  }
+}
+
 /* Brother QL 62mm x 100mm Visitor Badge Print Layout */
 .visitor-badge-card {
   width: 3.9in;

@@ -74,4 +74,15 @@ class KioskGuestModeTest < ActionDispatch::IntegrationTest
     assert_includes response.body, 'data-kiosk-location-initial-value="secondary"'
     assert_includes response.body, '<option value="secondary" selected>Secondary</option>'
   end
+
+  test "admin visiting /kiosk?code= never sees the menu or hamburger" do
+    AppSetting.set_kiosk_access_code!("123abc")
+    post dev_login_path(role: "admin")
+
+    get kiosk_root_path(code: "123abc")
+    assert_response :success
+    assert_includes response.body, "Self-Serve Visitor Check-In"
+    assert_not_includes response.body, "navbar-toggler"
+    assert_not_includes response.body, "Dashboard"
+  end
 end

@@ -5,10 +5,13 @@
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-title" content="ExtendedCare">
+    <meta name="apple-mobile-web-app-title" content="Atrium">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0c2340">
     <meta name="build-version" content="<%= Rails.application.config.x.build_version %>">
 
     <meta name="application-name" content="Atrium">
+    <%= tag.link rel: "manifest", href: pwa_manifest_path(format: :json) %>
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
     <%= action_cable_meta_tag %>
@@ -28,12 +31,13 @@
 
   <body class="<%= content_for(:body_class) || 'bg-light' %>">
     <% unless content_for?(:hide_navbar) %>
-      <% if signed_in? %>
-        <nav class="navbar navbar-expand-lg navbar-dark tccs-navbar shadow-sm d-print-none" data-controller="navbar">
+      <% hide_menu_for_kiosk_code = request.path.start_with?("/kiosk") && kiosk_code_session? %>
+      <% if signed_in? && !hide_menu_for_kiosk_code && (current_user.can_access_admin? || !request.path.start_with?("/kiosk")) %>
+        <nav class="navbar navbar-expand-lg navbar-dark tccs-navbar shadow-sm d-print-none <%= 'kiosk-pwa-hide-nav' if request.path.start_with?('/kiosk') %>" data-controller="navbar">
           <div class="container-fluid px-3 px-lg-4">
             <%= link_to "Atrium", (current_user.can_access_admin? ? admin_root_path : kiosk_root_path), class: "navbar-brand fw-bold" %>
 
-            <button class="navbar-toggler"
+            <button class="navbar-toggler kiosk-pwa-hide-control"
                     type="button"
                     data-navbar-target="button"
                     data-action="navbar#toggle"
@@ -43,7 +47,7 @@
               <span class="navbar-toggler-icon"></span>
             </button>
 
-            <div class="collapse navbar-collapse" id="atriumNav" data-navbar-target="menu">
+            <div class="collapse navbar-collapse kiosk-pwa-hide-control" id="atriumNav" data-navbar-target="menu">
               <ul class="navbar-nav me-auto mb-2 mb-lg-0">
                 <li class="nav-item">
                   <%= link_to "Kiosk", kiosk_root_path, class: "nav-link #{request.path.start_with?('/kiosk') ? 'active fw-semibold' : ''}" %>
@@ -77,11 +81,11 @@
             </div>
           </div>
         </nav>
-      <% elsif kiosk_guest_mode? %>
+      <% elsif kiosk_guest_mode? || hide_menu_for_kiosk_code || (signed_in? && request.path.start_with?("/kiosk")) %>
         <nav class="navbar navbar-dark tccs-navbar shadow-sm d-print-none">
           <div class="container-fluid px-3 px-lg-4">
             <span class="navbar-brand fw-bold mb-0">Atrium</span>
-            <span class="text-white-50 small">Self-Serve Visitor Check-In</span>
+            <span class="text-white-50 small"><%= (kiosk_guest_mode? || hide_menu_for_kiosk_code) ? "Self-Serve Visitor Check-In" : "Visitor Kiosk" %></span>
           </div>
         </nav>
       <% end %>

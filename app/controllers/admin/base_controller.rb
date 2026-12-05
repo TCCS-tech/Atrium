@@ -1,8 +1,13 @@
 module Admin
   class BaseController < ApplicationController
     before_action :require_admin
+    before_action :clear_kiosk_code_mode
 
     private
+
+    def clear_kiosk_code_mode
+      session.delete(:kiosk_guest_code)
+    end
 
     def paginate(scope, per_page: 100)
       total_count = scope.count

@@ -5,7 +5,7 @@ module Authentication
     before_action :resume_session
     before_action :accept_kiosk_access_code
     before_action :require_authentication
-    helper_method :current_user, :signed_in?, :kiosk_guest_mode?
+    helper_method :current_user, :signed_in?, :kiosk_guest_mode?, :kiosk_code_session?
   end
 
   class_methods do
@@ -21,7 +21,6 @@ module Authentication
   end
 
   def accept_kiosk_access_code
-    return if signed_in?
     return if params[:code].blank?
 
     if AppSetting.valid_kiosk_access_code?(params[:code])
@@ -39,8 +38,12 @@ module Authentication
     current_user.present?
   end
 
+  def kiosk_code_session?
+    AppSetting.valid_kiosk_access_code?(session[:kiosk_guest_code])
+  end
+
   def kiosk_guest_mode?
-    !signed_in? && AppSetting.valid_kiosk_access_code?(session[:kiosk_guest_code])
+    !signed_in? && kiosk_code_session?
   end
 
   def require_authentication
