@@ -36,6 +36,10 @@ class ScanTelemetryEventTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, "iPad 17.5 · Safari"
     assert_includes response.body, "1420 ms"
+
+    delete destroy_all_admin_tools_scan_telemetry_index_path
+    assert_redirected_to admin_tools_scan_telemetry_index_path
+    assert_equal 0, ScanTelemetryEvent.count
   end
 
   test "prunes scan telemetry events older than 30 days" do

@@ -15,6 +15,11 @@ module Admin
 
         @events = paginate(scope, per_page: 100)
       end
+
+      def destroy_all
+        count = ScanTelemetryEvent.delete_all
+        redirect_to admin_tools_scan_telemetry_index_path, notice: "Deleted #{count} scan telemetry record(s)."
+      end
     end
   end
 end

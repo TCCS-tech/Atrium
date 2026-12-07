@@ -125,7 +125,6 @@ export default class extends Controller {
   }
 
   async sendFrameToWorker(video, roiMode, options, canvas, ctx) {
-    const wantDiagnostics = this.hasDiagnosticsTarget
     const grabStart = performance.now()
     const { imageData, canvasSize, videoSize } = this.grabCanvasImageData(video, roiMode, canvas, ctx)
     const grabMs = Math.round(performance.now() - grabStart)
@@ -134,7 +133,7 @@ export default class extends Controller {
       this.pendingWorkerResolve = (data) => resolve({ ...data, grabMs, canvasSize, videoSize, transferType: "ArrayBuffer" })
       const buffer = imageData.data.buffer
       this.worker.postMessage(
-        { id: this.frameCount, buffer, width: imageData.width, height: imageData.height, options, wantDiagnostics },
+        { id: this.frameCount, buffer, width: imageData.width, height: imageData.height, options, wantDiagnostics: true },
         [buffer]
       )
     })
@@ -421,7 +420,7 @@ export default class extends Controller {
           grabMs = Math.round(performance.now() - grabStart)
           canvasSize = grabbed.canvasSize
           videoSize = grabbed.videoSize
-          sharpness = this.hasDiagnosticsTarget ? this.estimateSharpness(grabbed.imageData) : null
+          sharpness = this.estimateSharpness(grabbed.imageData)
 
           const decodeStart = performance.now()
           const results = await fallbackReader(grabbed.imageData, options)

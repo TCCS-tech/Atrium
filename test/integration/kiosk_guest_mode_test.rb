@@ -83,7 +83,12 @@ class KioskGuestModeTest < ActionDispatch::IntegrationTest
     get kiosk_root_path(code: "123abc")
     assert_response :success
     assert_includes response.body, "Self-Serve Visitor Check-In"
+    assert_includes response.body, "Admin Sign In"
     assert_not_includes response.body, "navbar-toggler"
     assert_not_includes response.body, "Dashboard"
+
+    # Clicking Admin Sign In exits locked kiosk mode and goes to Admin Dashboard (or login if signed out)
+    get new_session_path(staff: 1)
+    assert_redirected_to admin_root_path
   end
 end

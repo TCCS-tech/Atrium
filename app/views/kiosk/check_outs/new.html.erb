@@ -4,7 +4,7 @@
   <meta name="turbo-cache-control" content="no-cache">
 <% end %>
 
-<div data-controller="barcode-scanner">
+<div data-controller="barcode-scanner" data-barcode-scanner-auto-start-value="<%= flash[:alert].blank? %>">
   <main class="kiosk-home kiosk-scan kiosk-accent-vendor">
     <div class="kiosk-scan-inner">
       <div class="kiosk-scan-topbar">

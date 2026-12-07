@@ -8,7 +8,16 @@
         Tracks camera acquisition speed, outcomes, and device diagnostics. Records are automatically deleted after 30 days.
       </p>
     </div>
-    <%= link_to "Back to Tools", admin_tools_path, class: "btn btn-outline-secondary" %>
+    <div class="d-flex gap-2">
+      <% if @total_count > 0 %>
+        <%= button_to "Delete All Data",
+              destroy_all_admin_tools_scan_telemetry_index_path,
+              method: :delete,
+              class: "btn btn-outline-danger",
+              data: { turbo_confirm: "Delete all #{@total_count} scan telemetry record(s)? This cannot be undone." } %>
+      <% end %>
+      <%= link_to "Back to Tools", admin_tools_path, class: "btn btn-outline-secondary" %>
+    </div>
   </div>
 
   <!-- Summary Cards -->

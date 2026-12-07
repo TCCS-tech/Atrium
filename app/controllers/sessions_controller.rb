@@ -2,6 +2,8 @@ class SessionsController < ApplicationController
   allow_unauthenticated_access only: %i[new google_auth failure dev_login]
 
   def new
+    session.delete(:kiosk_guest_code) if params[:staff] == "1"
+
     if signed_in?
       redirect_to after_sign_in_path_for(current_user)
     elsif kiosk_guest_mode?

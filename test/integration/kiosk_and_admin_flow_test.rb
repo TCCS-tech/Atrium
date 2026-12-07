@@ -54,6 +54,15 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
     assert_redirected_to kiosk_root_path
     assert visit.reload.checked_out?
     assert_equal "self", visit.checkout_method
+
+    # Scanning an ID that is not currently signed in shows a clear flash alert
+    post kiosk_check_outs_path, params: {
+      scan: { firstname: "Sarah", lastname: "Miller", license_number: "D1234567", license_state: "CA" }
+    }
+    assert_redirected_to new_kiosk_check_out_path
+    assert_equal "Sarah Miller is not currently signed in.", flash[:alert]
+    follow_redirect!
+    assert_includes response.body, "Sarah Miller is not currently signed in."
   end
 
   test "kiosk home offers separate guardian and vendor sign in" do

@@ -7,8 +7,11 @@ module Kiosk
       attrs["location"] ||= session[:kiosk_location]
 
       ScanTelemetryEvent.create!(attrs)
+      # Never emit Set-Cookie on concurrent telemetry beacons (prevents wiping flash/session from check_in/check_out)
+      request.session_options[:skip] = true
       head :created
     rescue ActiveRecord::RecordInvalid
+      request.session_options[:skip] = true
       head :unprocessable_entity
     end
 
