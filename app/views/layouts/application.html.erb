@@ -94,8 +94,13 @@
     <% if flash.any? && !content_for?(:hide_flash) %>
       <div class="atrium-flash-stack d-print-none">
         <% flash.each do |type, message| %>
-          <% bs_class = type.to_s == "alert" ? "danger" : "success" %>
-          <div class="alert alert-<%= bs_class %> alert-dismissible fade show shadow mb-2" role="alert">
+          <% is_alert = type.to_s == "alert" %>
+          <% bs_class = is_alert ? "danger" : "success" %>
+          <div class="alert alert-<%= bs_class %> alert-dismissible fade show shadow-lg mb-0"
+               role="alert"
+               data-controller="flash-toast"
+               data-flash-toast-auto-dismiss-value="<%= !is_alert %>"
+               data-action="mouseenter->flash-toast#pause mouseleave->flash-toast#resume">
             <%= message %>
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
           </div>

@@ -17,7 +17,11 @@ module Kiosk
       @visitor = User.new(registration_params)
       @visitor.role = "visitor"
       @license_number = params[:license_number]
-      @location = params[:location].presence || session.dig(:pending_scan, "location")
+      @location = if kiosk_code_session? && session[:kiosk_location].present?
+        session[:kiosk_location]
+      else
+        params[:location].presence || session.dig(:pending_scan, "location")
+      end
       @visitor.assign_license!(license_number: @license_number, state: @visitor.license_state)
 
       if @visitor.save

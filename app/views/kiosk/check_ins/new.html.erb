@@ -14,15 +14,22 @@
           <span>Back</span>
         <% end %>
 
-        <label class="kiosk-glass-pill kiosk-location-pill">
-          <%= kiosk_icon :map_pin %>
-          <span class="visually-hidden">Sign-in location</span>
-          <select data-kiosk-location-target="select" data-action="change->kiosk-location#change">
-            <% Visit::LOCATIONS.each do |loc| %>
-              <option value="<%= loc %>" <%= "selected" if session[:kiosk_location] == loc %>><%= loc.titleize %></option>
-            <% end %>
-          </select>
-        </label>
+        <% if kiosk_code_session? && session[:kiosk_location].present? %>
+          <span class="kiosk-glass-pill kiosk-location-pill" aria-label="Sign-in location">
+            <%= kiosk_icon :map_pin %>
+            <span><%= session[:kiosk_location].titleize %></span>
+          </span>
+        <% else %>
+          <label class="kiosk-glass-pill kiosk-location-pill">
+            <%= kiosk_icon :map_pin %>
+            <span class="visually-hidden">Sign-in location</span>
+            <select data-kiosk-location-target="select" data-action="change->kiosk-location#change">
+              <% Visit::LOCATIONS.each do |loc| %>
+                <option value="<%= loc %>" <%= "selected" if session[:kiosk_location] == loc %>><%= loc.titleize %></option>
+              <% end %>
+            </select>
+          </label>
+        <% end %>
       </div>
 
       <div class="kiosk-scan-layout">

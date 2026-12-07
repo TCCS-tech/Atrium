@@ -72,7 +72,8 @@ class KioskGuestModeTest < ActionDispatch::IntegrationTest
     get new_kiosk_check_in_path
     assert_response :success
     assert_includes response.body, 'data-kiosk-location-initial-value="secondary"'
-    assert_includes response.body, '<option value="secondary" selected>Secondary</option>'
+    assert_includes response.body, "<span>Secondary</span>"
+    assert_not_includes response.body, "<select"
   end
 
   test "admin visiting /kiosk?code= never sees the menu or hamburger" do

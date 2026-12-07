@@ -15,7 +15,7 @@ class SessionsController < ApplicationController
 
     if user
       start_session_for(user)
-      redirect_to after_sign_in_path_for(user), notice: "Welcome back, #{user.firstname}!"
+      redirect_to after_sign_in_path_for(user)
     else
       domain = ENV.fetch("ALLOWED_GOOGLE_DOMAIN", "tccs.org")
       redirect_to new_session_path, alert: "Only @#{domain} Google accounts are authorized to sign in."

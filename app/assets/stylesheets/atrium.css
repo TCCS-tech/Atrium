@@ -1741,23 +1741,22 @@ body {
   color: #5b6b7f;
 }
 
-/* Floating flash overlay so alerts never create a white stripe or push full-screen layouts */
+/* Bottom-right toast stack so flash messages never cover headers or top action buttons */
 .atrium-flash-stack {
   position: fixed;
-  top: 4.25rem;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(560px, calc(100% - 2rem));
+  bottom: 1.25rem;
+  right: 1.25rem;
+  width: min(380px, calc(100% - 2rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   z-index: 1080;
   pointer-events: none;
 }
 
-.tccs-auth-bg .atrium-flash-stack {
-  top: 1.25rem;
-}
-
 .atrium-flash-stack .alert {
   pointer-events: auto;
+  border-radius: 0.75rem;
 }
 
 /* Brother QL 62mm x 100mm Visitor Badge Print Layout */
