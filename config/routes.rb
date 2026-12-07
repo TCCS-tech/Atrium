@@ -7,6 +7,7 @@ Rails.application.routes.draw do
   root "sessions#new"
 
   resource :session, only: %i[new destroy]
+  get "/access_pending", to: "access_pending#show", as: :access_pending
   match "/api/auth/callback/google", to: "sessions#google_auth", via: %i[get post]
   match "/auth/:provider/callback", to: "sessions#google_auth", via: %i[get post]
   get "/auth/failure", to: "sessions#failure"
@@ -33,7 +34,7 @@ Rails.application.routes.draw do
       resource :denial, only: %i[create], module: :visits
       resource :checkout, only: %i[create], module: :visits
     end
-    resources :visitors, only: %i[index show edit update destroy] do
+    resources :visitors, only: %i[index new create show edit update destroy] do
       resource :badge_photo, only: %i[create], module: :visitors
     end
     resources :blacklist_entries

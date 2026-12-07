@@ -59,7 +59,11 @@ module Authentication
   def require_kiosk_access
     return if current_user&.can_access_kiosk? || kiosk_guest_mode?
 
-    redirect_to new_session_path, alert: "You do not have access to the kiosk."
+    if signed_in?
+      redirect_to access_pending_path
+    else
+      redirect_to new_session_path, alert: "You do not have access to the kiosk."
+    end
   end
 
   def require_admin
@@ -67,6 +71,8 @@ module Authentication
 
     if current_user&.can_access_kiosk? || kiosk_guest_mode?
       redirect_to kiosk_root_path, alert: (kiosk_guest_mode? ? nil : "Admin access is required for that page.")
+    elsif signed_in?
+      redirect_to access_pending_path
     else
       redirect_to new_session_path, alert: "Admin access is required."
     end

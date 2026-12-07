@@ -81,7 +81,6 @@ class User < ApplicationRecord
 
     if user
       user.google_uid ||= uid
-      user.role = "admin" if user.visitor?
       user.save!
       user
     else
@@ -91,7 +90,7 @@ class User < ApplicationRecord
         firstname: auth.dig("info", "first_name").presence || email.split("@").first.titleize,
         lastname: auth.dig("info", "last_name").presence || "Staff",
         user_type: "employee",
-        role: "admin"
+        role: "visitor"
       )
     end
   end

@@ -15,6 +15,20 @@ module Admin
       @visitors = paginate(scope, per_page: 100)
     end
 
+    def new
+      @visitor = User.new(role: "admin", user_type: "employee")
+    end
+
+    def create
+      @visitor = User.new(visitor_params)
+
+      if @visitor.save
+        redirect_to admin_visitors_path, notice: "Added #{@visitor.full_name} (#{@visitor.role}). They can now sign in with Google SSO."
+      else
+        render :new, status: :unprocessable_entity
+      end
+    end
+
     def show
       @visits = @visitor.visits.recent.limit(50)
     end

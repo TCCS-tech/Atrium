@@ -52,6 +52,12 @@ class SessionsController < ApplicationController
   private
 
   def after_sign_in_path_for(user)
-    user.can_access_admin? ? admin_root_path : kiosk_root_path
+    if user.can_access_admin?
+      admin_root_path
+    elsif user.can_access_kiosk?
+      kiosk_root_path
+    else
+      access_pending_path
+    end
   end
 end

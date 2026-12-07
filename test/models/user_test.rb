@@ -28,8 +28,19 @@ class UserTest < ActiveSupport::TestCase
     }
     user = User.from_google_omniauth(school_auth)
     assert user.persisted?
-    assert user.admin?
-    assert user.can_access_kiosk?
-    assert user.can_access_admin?
+    assert user.visitor?
+    assert_not user.can_access_kiosk?
+    assert_not user.can_access_admin?
+
+    # Pre-registered admin gets admin role when signing in via Google SSO
+    pre_added = User.create!(firstname: "Pre", lastname: "Admin", email: "newadmin@tccs.org", role: "admin", user_type: "employee")
+    admin_auth = {
+      "uid" => "tccs-admin-456",
+      "info" => { "email" => "newadmin@tccs.org", "first_name" => "Pre", "last_name" => "Admin" }
+    }
+    matched = User.from_google_omniauth(admin_auth)
+    assert_equal pre_added.id, matched.id
+    assert matched.admin?
+    assert_equal "tccs-admin-456", matched.google_uid
   end
 end

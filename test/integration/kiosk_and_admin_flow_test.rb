@@ -197,4 +197,45 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, "Clara Oswald"
   end
+
+  test "admin can pre-add a new admin user and unapproved SSO users see contact IT page" do
+    post dev_login_path(role: "admin")
+
+    get new_admin_visitor_path
+    assert_response :success
+
+    post admin_visitors_path, params: {
+      user: {
+        firstname: "Jane",
+        lastname: "Principal",
+        email: "jane.principal@tccs.org",
+        role: "admin",
+        user_type: "employee"
+      }
+    }
+    assert_redirected_to admin_visitors_path
+    created = User.find_by!(email: "jane.principal@tccs.org")
+    assert created.admin?
+
+    # Unapproved Google SSO user (role: visitor) lands on /access_pending
+    OmniAuth.config.test_mode = true
+    OmniAuth.config.mock_auth[:google_oauth2] = OmniAuth::AuthHash.new(
+      provider: "google_oauth2",
+      uid: "pending-sso-999",
+      info: { email: "newteacher@tccs.org", first_name: "New", last_name: "Teacher" }
+    )
+
+    delete session_path
+    get "/api/auth/callback/google"
+    assert_redirected_to access_pending_path
+    follow_redirect!
+    assert_response :success
+    assert_includes response.body, "Admin Access Required"
+    assert_includes response.body, "IT"
+
+    get admin_root_path
+    assert_redirected_to access_pending_path
+  ensure
+    OmniAuth.config.test_mode = false
+  end
 end
