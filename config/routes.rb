@@ -19,6 +19,7 @@ Rails.application.routes.draw do
     resources :registrations, only: %i[new create]
     resources :visits, only: %i[show]
     resources :check_outs, only: %i[new create]
+    resources :scan_telemetry, only: %i[create]
   end
 
   resources :visits, only: [] do
@@ -45,6 +46,7 @@ Rails.application.routes.draw do
       resource :photo_crop, only: %i[show create], module: :tools
       resource :screening, only: %i[create], module: :tools
       resource :settings, only: %i[update], module: :tools
+      resources :scan_telemetry, only: %i[index], module: :tools
     end
   end
 end

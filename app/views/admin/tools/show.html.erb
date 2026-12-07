@@ -234,7 +234,7 @@
 
   <!-- 5. ID Barcode Scanner Tester & License Photo Cropper Tester -->
   <div class="row g-3 mb-4">
-    <div class="col-12 col-md-6">
+    <div class="col-12 col-md-4">
       <div class="card border-0 shadow-sm rounded-4 h-100 p-4 d-flex flex-column justify-content-between">
         <div>
           <span class="badge bg-primary mb-2">Camera + ZXing WASM</span>
@@ -249,7 +249,7 @@
       </div>
     </div>
 
-    <div class="col-12 col-md-6">
+    <div class="col-12 col-md-4">
       <div class="card border-0 shadow-sm rounded-4 h-100 p-4 d-flex flex-column justify-content-between">
         <div>
           <span class="badge bg-info text-dark mb-2">Active Adapter: <%= @adapters[:photo_cropper] %></span>
@@ -260,6 +260,21 @@
         </div>
         <div>
           <%= link_to "Open Photo Cropper Tester", admin_tools_photo_crop_path, data: { turbo: false }, class: "btn btn-tccs-primary fw-semibold" %>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-md-4">
+      <div class="card border-0 shadow-sm rounded-4 h-100 p-4 d-flex flex-column justify-content-between">
+        <div>
+          <span class="badge bg-dark mb-2">30-Day Retention</span>
+          <h2 class="h5 fw-bold tccs-navy">Scan Telemetry Log</h2>
+          <p class="text-muted small">
+            View scan duration, success rates, devices, camera resolutions, sharpness, and errors from real lobby scans.
+          </p>
+        </div>
+        <div>
+          <%= link_to "View Scan Telemetry", admin_tools_scan_telemetry_index_path, class: "btn btn-tccs-primary fw-semibold" %>
         </div>
       </div>
     </div>

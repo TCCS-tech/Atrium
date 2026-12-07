@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_03_233901) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_184101) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -69,6 +69,29 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_03_233901) do
     t.datetime "updated_at", null: false
     t.index "lower((firstname)::text), lower((lastname)::text)", name: "index_blacklist_entries_on_lower_name"
     t.index ["created_by_id"], name: "index_blacklist_entries_on_created_by_id"
+  end
+
+  create_table "scan_telemetry_events", force: :cascade do |t|
+    t.string "outcome", null: false
+    t.string "source", default: "live_camera", null: false
+    t.string "location"
+    t.integer "duration_ms"
+    t.integer "camera_ready_ms"
+    t.integer "wasm_load_ms"
+    t.integer "frames_tried"
+    t.integer "avg_decode_ms"
+    t.float "last_sharpness"
+    t.string "video_resolution"
+    t.string "camera_label"
+    t.string "decoder_mode"
+    t.string "device_summary"
+    t.string "user_agent"
+    t.string "error_message"
+    t.jsonb "metadata", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_scan_telemetry_events_on_created_at"
+    t.index ["outcome"], name: "index_scan_telemetry_events_on_outcome"
   end
 
   create_table "security_contacts", force: :cascade do |t|

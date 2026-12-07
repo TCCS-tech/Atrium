@@ -78,9 +78,17 @@ export default class extends Controller {
       if (!this.scanning) return
 
       this.decodeLoopStartedAt = performance.now()
+      this.telemetryReported = false
+      this.lastVideoSize = null
+      this.lastSharpness = null
+      this.lastTransferLabel = null
       this.startCanvasScanLoop(readBarcodes)
     } catch (err) {
       console.error("[BarcodeScanner]", err)
+      this.reportTelemetry("error", {
+        source: "live_camera",
+        error_message: `${err.name || "Error"}: ${err.message || err}`
+      })
       this.updateStatus(`Scanner error: ${err.message || err.name}. Try "Scan from Photo" or Manual Entry below.`, "warning")
       this.stop()
     }
@@ -158,6 +166,9 @@ export default class extends Controller {
   }
 
   stop() {
+    if (this.scanning && !this.telemetryReported && this.frameCount > 0) {
+      this.reportTelemetry("abandoned", { source: "live_camera" })
+    }
     this.scanning = false
     this.inFlight = false
     this.toggleButtons(false)
@@ -195,6 +206,7 @@ export default class extends Controller {
 
     this.stop()
     this.updateStatus("Analyzing ID barcode photo...", "info")
+    const photoStart = performance.now()
 
     try {
       const readBarcodes = await this.getReader()
@@ -206,14 +218,32 @@ export default class extends Controller {
         maxNumberOfSymbols: 1
       })
 
+      const durationMs = Math.round(performance.now() - photoStart)
       const match = results.find((r) => r.text)
       if (match) {
-        this.handleBarcode(match.text)
+        this.reportTelemetry("photo_success", {
+          source: "photo_upload",
+          duration_ms: durationMs,
+          decoder_mode: "photo/main",
+          metadata: { file_size: file.size, file_type: file.type }
+        })
+        this.handleBarcode(match.text, { skipTelemetry: true })
       } else {
+        this.reportTelemetry("photo_no_barcode", {
+          source: "photo_upload",
+          duration_ms: durationMs,
+          decoder_mode: "photo/main",
+          metadata: { file_size: file.size, file_type: file.type }
+        })
         this.updateStatus("No barcode found in photo. Ensure the entire back barcode is sharp and well-lit, or use Manual Entry.", "warning")
       }
     } catch (err) {
       console.error("[BarcodeScanner:scanPhoto]", err)
+      this.reportTelemetry("error", {
+        source: "photo_upload",
+        duration_ms: Math.round(performance.now() - photoStart),
+        error_message: `${err.name || "Error"}: ${err.message || err}`
+      })
       this.updateStatus(`Could not read barcode photo (${err.message || err.name}). Please use Manual Entry.`, "warning")
     } finally {
       event.target.value = ""
@@ -401,6 +431,9 @@ export default class extends Controller {
         }
 
         this.totalDecodeMs += decodeMs
+        this.lastVideoSize = videoSize
+        this.lastSharpness = sharpness
+        this.lastTransferLabel = transferLabel
 
         this.renderDiagnostics({
           phase: matchText ? "acquired" : "scanning",
@@ -420,6 +453,10 @@ export default class extends Controller {
         }
       } catch (err) {
         console.error("[BarcodeScanner:detect]", err)
+        this.reportTelemetry("error", {
+          source: "live_camera",
+          error_message: `${err.name || "Error"}: ${err.message || err}`
+        })
         this.updateStatus(`Decoder error: ${err.message || err.name}`, "danger")
         this.stop()
         return
@@ -431,8 +468,17 @@ export default class extends Controller {
     scheduleNext()
   }
 
-  handleBarcode(rawText) {
+  handleBarcode(rawText, { skipTelemetry = false } = {}) {
     const parsed = this.parseAamva(rawText)
+    if (!skipTelemetry) {
+      this.reportTelemetry("success", {
+        source: "live_camera",
+        metadata: {
+          parsed_ok: Boolean(parsed.firstname || parsed.lastname || parsed.licenseNumber),
+          state: parsed.licenseState || null
+        }
+      })
+    }
     this.stop()
 
     if (this.inspectModeValue) {
@@ -587,6 +633,51 @@ export default class extends Controller {
     ]
 
     this.diagnosticsTarget.textContent = lines.join("\n")
+  }
+
+  reportTelemetry(outcome, extra = {}) {
+    this.telemetryReported = true
+    try {
+      const csrf = document.querySelector("meta[name='csrf-token']")?.content
+      const elapsed = this.scanStartedAt ? Math.round(performance.now() - this.scanStartedAt) : null
+      const avgDecode = this.frameCount > 0 ? Math.round(this.totalDecodeMs / this.frameCount) : null
+      const locationInput = document.querySelector("[data-kiosk-location-target='input']")
+
+      const payload = {
+        outcome,
+        source: extra.source || "live_camera",
+        location: locationInput?.value || null,
+        duration_ms: extra.duration_ms ?? elapsed,
+        camera_ready_ms: this.cameraReadyMs ?? null,
+        wasm_load_ms: this.wasmLoadMs ?? null,
+        frames_tried: this.frameCount || 0,
+        avg_decode_ms: avgDecode,
+        last_sharpness: this.lastSharpness ?? null,
+        video_resolution: this.lastVideoSize || null,
+        camera_label: this.cameraMeta?.label || null,
+        decoder_mode: extra.decoder_mode || this.lastTransferLabel || null,
+        error_message: extra.error_message ? String(extra.error_message).slice(0, 500) : null,
+        metadata: {
+          page_path: window.location.pathname,
+          standalone_pwa: window.matchMedia?.("(display-mode: standalone)")?.matches || window.navigator.standalone === true,
+          screen: `${window.screen?.width || 0}x${window.screen?.height || 0}`,
+          fps: this.cameraMeta?.fps || null,
+          focus_mode: this.cameraMeta?.focusMode || null,
+          ...(extra.metadata || {})
+        }
+      }
+
+      fetch("/kiosk/scan_telemetry", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(csrf ? { "X-CSRF-Token": csrf } : {})
+        },
+        credentials: "same-origin",
+        keepalive: true,
+        body: JSON.stringify(payload)
+      }).catch(() => {})
+    } catch (_) {}
   }
 
   titleCase(str) {

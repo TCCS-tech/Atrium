@@ -1,0 +1,137 @@
+<% content_for :title, "Scan Telemetry — Atrium Admin Tools" %>
+
+<div class="container-fluid px-3 px-lg-4 py-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+      <h1 class="h3 fw-bold tccs-navy mb-0">License Scan Telemetry</h1>
+      <p class="text-muted small mb-0">
+        Tracks camera acquisition speed, outcomes, and device diagnostics. Records are automatically deleted after 30 days.
+      </p>
+    </div>
+    <%= link_to "Back to Tools", admin_tools_path, class: "btn btn-outline-secondary" %>
+  </div>
+
+  <!-- Summary Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm rounded-3 h-100">
+        <div class="card-body">
+          <div class="text-muted small text-uppercase fw-semibold">Total Scan Attempts</div>
+          <div class="display-6 fw-bold tccs-navy"><%= @total_count %></div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm rounded-3 h-100">
+        <div class="card-body">
+          <div class="text-muted small text-uppercase fw-semibold">Success Rate</div>
+          <div class="display-6 fw-bold text-success"><%= @success_rate %>%</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm rounded-3 h-100">
+        <div class="card-body">
+          <div class="text-muted small text-uppercase fw-semibold">Avg Acquire Time</div>
+          <div class="display-6 fw-bold text-primary"><%= @avg_duration_ms ? "#{(@avg_duration_ms / 1000.0).round(2)}s" : "—" %></div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm rounded-3 h-100">
+        <div class="card-body">
+          <div class="text-muted small text-uppercase fw-semibold">Avg Decode / Frame</div>
+          <div class="display-6 fw-bold text-dark"><%= @avg_decode_ms ? "#{@avg_decode_ms} ms" : "—" %></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm rounded-4">
+    <div class="card-header bg-white py-3 px-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <ul class="nav nav-pills">
+        <li class="nav-item">
+          <%= link_to "All", admin_tools_scan_telemetry_index_path, class: "nav-link #{@outcome.blank? ? 'active' : ''}" %>
+        </li>
+        <% ScanTelemetryEvent::OUTCOMES.each do |oc| %>
+          <li class="nav-item">
+            <%= link_to oc.humanize, admin_tools_scan_telemetry_index_path(outcome: oc), class: "nav-link #{@outcome == oc ? 'active' : ''}" %>
+          </li>
+        <% end %>
+      </ul>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 small">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-4">Time (PT)</th>
+            <th>Outcome</th>
+            <th>Device</th>
+            <th>Camera / Res</th>
+            <th>Acquire Time</th>
+            <th>Frames / Decode</th>
+            <th>Sharpness</th>
+            <th>Location</th>
+            <th class="pe-4">Debug Info</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @events.each do |ev| %>
+            <tr>
+              <td class="ps-4 text-nowrap"><%= ev.created_at.strftime("%b %-d, %-I:%M:%S %p") %></td>
+              <td>
+                <% badge_class = case ev.outcome
+                   when "success", "photo_success" then "bg-success"
+                   when "error" then "bg-danger"
+                   when "photo_no_barcode" then "bg-warning text-dark"
+                   else "bg-secondary"
+                   end %>
+                <span class="badge <%= badge_class %>"><%= ev.outcome.humanize %></span>
+                <div class="text-muted" style="font-size: 0.72rem;"><%= ev.source.humanize %></div>
+              </td>
+              <td>
+                <div class="fw-semibold"><%= ev.device_summary.presence || "Unknown" %></div>
+                <% if ev.metadata["standalone_pwa"] %>
+                  <span class="badge bg-info-subtle text-dark border">PWA</span>
+                <% end %>
+              </td>
+              <td>
+                <div><%= ev.camera_label.presence || "—" %></div>
+                <div class="text-muted" style="font-size: 0.72rem;">
+                  <%= [ ev.video_resolution, ev.decoder_mode ].compact_blank.join(" · ") %>
+                </div>
+              </td>
+              <td class="fw-semibold text-nowrap">
+                <%= ev.duration_ms ? "#{ev.duration_ms} ms" : "—" %>
+                <% if ev.camera_ready_ms %>
+                  <div class="text-muted fw-normal" style="font-size: 0.72rem;">cam: <%= ev.camera_ready_ms %> ms</div>
+                <% end %>
+              </td>
+              <td class="text-nowrap">
+                <%= ev.frames_tried || 0 %> frames
+                <% if ev.avg_decode_ms %>
+                  <div class="text-muted" style="font-size: 0.72rem;">avg <%= ev.avg_decode_ms %> ms</div>
+                <% end %>
+              </td>
+              <td><%= ev.last_sharpness || "—" %></td>
+              <td class="text-capitalize"><%= ev.location.presence || "—" %></td>
+              <td class="pe-4">
+                <% if ev.error_message.present? %>
+                  <div class="text-danger fw-semibold"><%= ev.error_message %></div>
+                <% end %>
+                <div class="text-muted" style="font-size: 0.72rem;">
+                  <%= [ ev.metadata["page_path"], ev.metadata["screen"], ev.metadata["focus_mode"] ].compact_blank.join(" · ").presence || "—" %>
+                </div>
+              </td>
+            </tr>
+          <% end %>
+          <% if @events.empty? %>
+            <tr><td colspan="9" class="text-center text-muted py-4">No scan telemetry recorded yet.</td></tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <%= render "admin/shared/pagination", pagination: @pagination %>
+  </div>
+</div>
