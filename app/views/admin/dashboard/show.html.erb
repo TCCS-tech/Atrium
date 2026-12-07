@@ -53,7 +53,15 @@
     <div class="col-6 col-md-3">
       <div class="card border-0 shadow-sm rounded-3 h-100">
         <div class="card-body">
-          <div class="text-muted small text-uppercase fw-semibold">SMS-Ready On Campus</div>
+          <div class="d-flex justify-content-between align-items-center gap-1">
+            <div class="text-muted small text-uppercase fw-semibold">SMS-Ready On Campus</div>
+            <button type="button"
+                    class="btn btn-sm btn-outline-secondary rounded-circle p-0 d-inline-flex align-items-center justify-content-center fw-bold"
+                    style="width: 22px; height: 22px; font-size: 0.75rem;"
+                    data-bs-toggle="modal"
+                    data-bs-target="#smsReadyHelpModal"
+                    aria-label="What does SMS-Ready On Campus mean?">?</button>
+          </div>
           <div class="display-6 fw-bold text-primary"><%= @on_campus_sms_ready_count %></div>
         </div>
       </div>
@@ -188,6 +196,29 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
         </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SMS-Ready Help Modal -->
+<div class="modal fade" id="smsReadyHelpModal" tabindex="-1" aria-labelledby="smsReadyHelpModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow rounded-4">
+      <div class="modal-header tccs-navbar text-white">
+        <h5 class="modal-title fw-bold" id="smsReadyHelpModalLabel">What is "SMS-Ready On Campus"?</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4">
+        <p class="mb-2">
+          <strong>SMS-Ready On Campus</strong> shows the number of visitors currently signed in on campus who have a mobile phone number on file.
+        </p>
+        <p class="small text-muted mb-0">
+          Because entering a phone number during check-in is optional, this count may be lower than the total <em>On Campus Now</em> count. When you click <strong>SMS On-Campus Visitors</strong>, these are the visitors who will receive the text alert.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-tccs-primary" data-bs-dismiss="modal">Got it</button>
       </div>
     </div>
   </div>

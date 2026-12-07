@@ -1741,6 +1741,25 @@ body {
   color: #5b6b7f;
 }
 
+/* Floating flash overlay so alerts never create a white stripe or push full-screen layouts */
+.atrium-flash-stack {
+  position: fixed;
+  top: 4.25rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 2rem));
+  z-index: 1080;
+  pointer-events: none;
+}
+
+.tccs-auth-bg .atrium-flash-stack {
+  top: 1.25rem;
+}
+
+.atrium-flash-stack .alert {
+  pointer-events: auto;
+}
+
 /* Brother QL 62mm x 100mm Visitor Badge Print Layout */
 .visitor-badge-card {
   width: 3.9in;
