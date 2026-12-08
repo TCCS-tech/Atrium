@@ -1572,7 +1572,7 @@ body {
 /* Tight horizontal target window matching PDF417 barcode aspect ratio */
 .kiosk-barcode-guide {
   position: absolute;
-  inset: 30% 6%;
+  inset: 18% 4%;
   border: 3px solid rgba(255, 255, 255, 0.92);
   border-radius: 0.65rem;
   pointer-events: none;

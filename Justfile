@@ -54,3 +54,23 @@ lint:
 # Run Solid Queue worker locally (for testing recurring jobs)
 jobs:
     mise exec -- bin/jobs
+
+# Update zxing-wasm JS imports and matching local .wasm binary (pass a version like 3.2.0 or "latest")
+update-zxing VERSION="latest":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    VERSION="{{VERSION}}"
+    if [ "$VERSION" = "latest" ]; then
+      VERSION=$(curl -fsSL "https://cdn.jsdelivr.net/npm/zxing-wasm/package.json" | sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+      echo "Resolved latest zxing-wasm version: $VERSION"
+    fi
+    echo "Downloading zxing_reader.wasm ($VERSION)..."
+    mkdir -p public/wasm
+    TMP_WASM=$(mktemp)
+    trap 'rm -f "$TMP_WASM"' EXIT
+    curl -fsSL "https://cdn.jsdelivr.net/npm/zxing-wasm@${VERSION}/dist/reader/zxing_reader.wasm" -o "$TMP_WASM"
+    mv "$TMP_WASM" public/wasm/zxing_reader.wasm
+    sed -i '' -E "s|zxing-wasm@[0-9]+\.[0-9]+\.[0-9]+|zxing-wasm@${VERSION}|g" \
+      public/workers/barcode_worker.js \
+      app/javascript/controllers/barcode_scanner_controller.js
+    echo "Updated zxing-wasm to ${VERSION} ($(ls -lh public/wasm/zxing_reader.wasm | awk '{print $5}'))"

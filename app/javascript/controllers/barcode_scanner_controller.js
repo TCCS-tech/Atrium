@@ -145,11 +145,11 @@ export default class extends Controller {
 
     let sx = 0, sy = 0, sw = vw, sh = vh
     if (roiMode === "ROI-FAST") {
-      // Matches the tight horizontal .kiosk-barcode-guide band (~43% of frame pixels)
-      sx = Math.round(vw * 0.05)
-      sy = Math.round(vh * 0.26)
-      sw = Math.round(vw * 0.90)
-      sh = Math.round(vh * 0.48)
+      // Matches the larger .kiosk-barcode-guide window (~64% of frame pixels)
+      sx = Math.round(vw * 0.03)
+      sy = Math.round(vh * 0.16)
+      sw = Math.round(vw * 0.94)
+      sh = Math.round(vh * 0.68)
     }
 
     const scale = Math.min(1, 1280 / Math.max(sw, sh))
