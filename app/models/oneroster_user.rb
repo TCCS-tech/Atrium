@@ -17,6 +17,21 @@ class OnerosterUser < ApplicationRecord
     )
   end
 
+  def self.children_firstnames_for_parent(firstname:, lastname:)
+    matched_parents = find_active_parent(firstname:, lastname:).to_a
+    return [] if matched_parents.empty?
+
+    parent_source_ids = matched_parents.map(&:source_id)
+    parent_agent_ids = matched_parents.flat_map(&:agents).compact_blank.uniq
+
+    student_scope = students.where("agents && ARRAY[?]::varchar[]", parent_source_ids)
+    if parent_agent_ids.any?
+      student_scope = student_scope.or(students.where(source_id: parent_agent_ids))
+    end
+
+    student_scope.pluck(:firstname).compact_blank.uniq.sort
+  end
+
   def full_name
     "#{firstname} #{lastname}".strip
   end

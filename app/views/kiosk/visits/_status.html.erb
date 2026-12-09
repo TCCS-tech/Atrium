@@ -57,7 +57,7 @@
           <div class="kiosk-visit-pass <%= "kiosk-visit-pass-with-photo" if visit.visitor.badge_photo.attached? %>">
             <% if visit.visitor.badge_photo.attached? %>
               <div class="kiosk-visit-photo-wrap">
-                <%= image_tag visit.visitor.badge_photo, class: "kiosk-visit-photo", alt: visit.visitor.full_name %>
+                <%= image_tag rails_blob_path(visit.visitor.badge_photo, only_path: true), class: "kiosk-visit-photo", alt: visit.visitor.full_name %>
               </div>
             <% end %>
 

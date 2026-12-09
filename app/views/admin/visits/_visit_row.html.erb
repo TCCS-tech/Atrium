@@ -2,7 +2,7 @@
   <td class="ps-4">
     <div class="d-flex align-items-center gap-3">
       <% if visit.visitor.badge_photo.attached? %>
-        <%= image_tag visit.visitor.badge_photo, class: "visitor-avatar", alt: visit.visitor.full_name %>
+        <%= image_tag rails_blob_path(visit.visitor.badge_photo, only_path: true), class: "visitor-avatar", alt: visit.visitor.full_name %>
       <% else %>
         <span class="visitor-avatar-placeholder">
           <%= visit.visitor.firstname.first %><%= visit.visitor.lastname.first %>
@@ -21,6 +21,17 @@
     <span class="badge bg-light text-dark border text-capitalize"><%= visit.visitor.user_type %></span>
     <% if visit.visitor.company.present? %>
       <div class="small text-muted mt-1"><%= visit.visitor.company %></div>
+    <% end %>
+    <% if visit.oneroster_children.present? %>
+      <div class="d-flex flex-wrap gap-1 mt-1">
+        <% visit.oneroster_children.each do |child_name| %>
+          <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis border"><%= child_name %></span>
+        <% end %>
+      </div>
+    <% elsif visit.oneroster_children == [] %>
+      <div class="mt-1">
+        <span class="badge rounded-pill text-bg-danger">No child found</span>
+      </div>
     <% end %>
   </td>
 
@@ -60,52 +71,83 @@
   </td>
 
   <td class="text-end pe-4">
-    <div class="d-inline-flex flex-wrap justify-content-end gap-1">
-      <% offenders = Array(visit.sex_offender_raw_response["offenders"]) %>
-      <% if offenders.any? %>
-        <button type="button"
-                class="btn btn-sm btn-warning fw-semibold"
-                data-action="click->offenders-modal#open"
-                data-offenders-title="Offender Records — <%= visit.visitor.full_name %>"
-                data-offenders-subtitle="<%= pluralize(offenders.size, 'record') %> returned · <%= (visit.checked_in_at || visit.created_at).strftime('%b %-d, %Y %-I:%M %p %Z') %>"
-                data-offenders-payload="<%= offenders.to_json %>">
-          Offender (<%= offenders.size %>)
-        </button>
-      <% end %>
-      <% if visit.flagged? || visit.sex_offender_raw_response.present? %>
-        <button type="button"
-                class="btn btn-sm btn-outline-dark"
-                data-action="click->json-modal#open"
-                data-json-title="Screening Data — <%= visit.visitor.full_name %>"
-                data-json-subtitle="Status: <%= visit.status.humanize %> · <%= (visit.checked_in_at || visit.created_at).strftime('%b %-d, %Y %-I:%M %p %Z') %>"
-                data-json-payload="<%= { alert_reason: visit.alert_reason, alert_details: visit.alert_details, sex_offender_raw_response: visit.sex_offender_raw_response }.to_json %>">
-          JSON
-        </button>
-      <% end %>
-      <% if visit.pending_review? %>
-        <%= button_to "Override",
-              admin_visit_override_path(visit),
-              method: :post,
-              class: "btn btn-sm btn-success" %>
-        <%= button_to "Deny",
-              admin_visit_denial_path(visit),
-              method: :post,
-              class: "btn btn-sm btn-outline-danger" %>
-      <% elsif visit.checked_in? %>
-        <%= link_to "Reprint Badge",
-              visit_badge_path(visit, auto_print: 1),
-              target: "_blank",
-              class: "btn btn-sm btn-outline-primary" %>
-        <%= button_to "Force Sign-Out",
-              admin_visit_checkout_path(visit),
-              method: :post,
-              class: "btn btn-sm btn-outline-danger" %>
-      <% else %>
-        <%= link_to "Badge",
-              visit_badge_path(visit),
-              target: "_blank",
-              class: "btn btn-sm btn-outline-secondary" %>
-      <% end %>
+    <% offenders = Array(visit.sex_offender_raw_response["offenders"]) %>
+    <% has_screening_items = offenders.any? || visit.flagged? || visit.sex_offender_raw_response.present? %>
+    <div class="dropdown">
+      <button class="btn btn-sm btn-outline-secondary px-2 py-1 fw-bold"
+              type="button"
+              data-bs-toggle="dropdown"
+              data-bs-popper-config='{"strategy":"fixed"}'
+              aria-expanded="false"
+              aria-label="Actions for <%= visit.visitor.full_name %>">
+        &hellip;
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+        <% if visit.pending_review? %>
+          <li>
+            <%= button_to "Override",
+                  admin_visit_override_path(visit),
+                  method: :post,
+                  class: "dropdown-item text-success fw-semibold" %>
+          </li>
+          <li>
+            <%= button_to "Deny",
+                  admin_visit_denial_path(visit),
+                  method: :post,
+                  class: "dropdown-item text-danger fw-semibold" %>
+          </li>
+        <% elsif visit.checked_in? %>
+          <li>
+            <%= link_to "Reprint Badge",
+                  visit_badge_path(visit, auto_print: 1),
+                  target: "_blank",
+                  class: "dropdown-item" %>
+          </li>
+          <li>
+            <%= button_to "Force Sign-Out",
+                  admin_visit_checkout_path(visit),
+                  method: :post,
+                  class: "dropdown-item text-danger" %>
+          </li>
+        <% else %>
+          <li>
+            <%= link_to "Badge",
+                  visit_badge_path(visit),
+                  target: "_blank",
+                  class: "dropdown-item" %>
+          </li>
+        <% end %>
+
+        <% if has_screening_items %>
+          <li><hr class="dropdown-divider"></li>
+        <% end %>
+
+        <% if offenders.any? %>
+          <li>
+            <button type="button"
+                    class="dropdown-item text-warning-emphasis fw-semibold"
+                    data-action="click->offenders-modal#open"
+                    data-offenders-title="Offender Records — <%= visit.visitor.full_name %>"
+                    data-offenders-subtitle="<%= pluralize(offenders.size, 'record') %> returned · <%= (visit.checked_in_at || visit.created_at).strftime('%b %-d, %Y %-I:%M %p %Z') %>"
+                    data-offenders-payload="<%= offenders.to_json %>">
+              Offender (<%= offenders.size %>)
+            </button>
+          </li>
+        <% end %>
+
+        <% if visit.flagged? || visit.sex_offender_raw_response.present? %>
+          <li>
+            <button type="button"
+                    class="dropdown-item"
+                    data-action="click->json-modal#open"
+                    data-json-title="Screening Data — <%= visit.visitor.full_name %>"
+                    data-json-subtitle="Status: <%= visit.status.humanize %> · <%= (visit.checked_in_at || visit.created_at).strftime('%b %-d, %Y %-I:%M %p %Z') %>"
+                    data-json-payload="<%= { alert_reason: visit.alert_reason, alert_details: visit.alert_details, sex_offender_raw_response: visit.sex_offender_raw_response }.to_json %>">
+              Screening JSON
+            </button>
+          </li>
+        <% end %>
+      </ul>
     </div>
   </td>
 </tr>

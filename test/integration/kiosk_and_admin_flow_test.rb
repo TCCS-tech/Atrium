@@ -247,4 +247,66 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
   ensure
     OmniAuth.config.test_mode = false
   end
+
+  test "parent sign-in displays OneRoster children or red No child found pill on dashboard" do
+    OnerosterUser.create!(
+      source_id: "usr-p-100",
+      role: "parent",
+      firstname: "John",
+      lastname: "Lynch"
+    )
+    OnerosterUser.create!(
+      source_id: "usr-s-101",
+      role: "student",
+      firstname: "Tressa",
+      lastname: "Lynch",
+      agents: [ "usr-p-100" ]
+    )
+    OnerosterUser.create!(
+      source_id: "usr-s-102",
+      role: "student",
+      firstname: "Luke",
+      lastname: "Lynch",
+      agents: [ "usr-p-100" ]
+    )
+    OnerosterUser.create!(
+      source_id: "usr-s-103",
+      role: "student",
+      firstname: "ArchivedKid",
+      lastname: "Lynch",
+      agents: [ "usr-p-100" ],
+      archived: 1.day.ago
+    )
+
+    matched_parent = User.create!(firstname: "JOHN", lastname: "LYNCH", user_type: "guardian")
+    unmatched_parent = User.create!(firstname: "Mystery", lastname: "Parent", user_type: "guardian")
+    vendor = User.create!(firstname: "Bob", lastname: "Builder", user_type: "vendor", company: "BuildCo")
+
+    matched_visit = Visit::CheckIn.perform!(matched_parent, location: "elementary")
+    unmatched_visit = Visit::CheckIn.perform!(unmatched_parent, location: "elementary")
+    vendor_visit = Visit::CheckIn.perform!(vendor, location: "gate")
+
+    assert_equal [ "Luke", "Tressa" ], matched_visit.oneroster_children
+    assert_equal [], unmatched_visit.oneroster_children
+    assert_nil vendor_visit.oneroster_children
+
+    post dev_login_path(role: "admin")
+    get admin_root_path
+    assert_response :success
+
+    assert_select "#admin_row_visit_#{matched_visit.id}" do
+      assert_select ".badge", text: "Luke"
+      assert_select ".badge", text: "Tressa"
+      assert_select ".badge", text: "ArchivedKid", count: 0
+      assert_select ".badge", text: "No child found", count: 0
+    end
+
+    assert_select "#admin_row_visit_#{unmatched_visit.id}" do
+      assert_select ".badge.text-bg-danger", text: "No child found"
+    end
+
+    assert_select "#admin_row_visit_#{vendor_visit.id}" do
+      assert_select ".badge", text: "No child found", count: 0
+    end
+  end
 end

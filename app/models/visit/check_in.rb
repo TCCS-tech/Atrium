@@ -11,6 +11,7 @@ class Visit::CheckIn
 
   def perform!
     screening = VisitorScreening.run(@visitor)
+    oneroster_children = lookup_oneroster_children
 
     if screening.flagged?
       visit = @visitor.visits.create!(
@@ -18,7 +19,8 @@ class Visit::CheckIn
         location: @location,
         alert_reason: screening.alert_reason,
         alert_details: screening.alert_details,
-        sex_offender_raw_response: screening.sex_offender_raw_response
+        sex_offender_raw_response: screening.sex_offender_raw_response,
+        oneroster_children: oneroster_children
       )
       SecurityAlertNotifier.notify(visit)
       visit
@@ -28,8 +30,20 @@ class Visit::CheckIn
         location: @location,
         checked_in_at: Time.zone.now,
         alert_details: screening.alert_details,
-        sex_offender_raw_response: screening.sex_offender_raw_response
+        sex_offender_raw_response: screening.sex_offender_raw_response,
+        oneroster_children: oneroster_children
       )
     end
+  end
+
+  private
+
+  def lookup_oneroster_children
+    return nil unless @visitor.guardian?
+
+    OnerosterUser.children_firstnames_for_parent(
+      firstname: @visitor.firstname,
+      lastname: @visitor.lastname
+    )
   end
 end
