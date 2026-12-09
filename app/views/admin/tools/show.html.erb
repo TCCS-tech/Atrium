@@ -256,6 +256,22 @@
     <% end %>
   </div>
 
+  <!-- SMS Broadcast Log -->
+  <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <h2 class="h5 fw-bold tccs-navy mb-0">SMS Broadcast Log</h2>
+          <span class="badge bg-info text-dark">Adapter: <%= @adapters[:sms] %></span>
+        </div>
+        <div class="small text-muted">
+          View history of campus-wide SMS alerts sent to on-campus visitors, delivery counts, and sender details.
+        </div>
+      </div>
+      <%= link_to "Open SMS Log", admin_sms_broadcasts_path, class: "btn btn-tccs-primary fw-semibold" %>
+    </div>
+  </div>
+
   <!-- 5. ID Barcode Scanner Tester & License Photo Cropper Tester -->
   <div class="row g-3 mb-4">
     <div class="col-12 col-md-4">
