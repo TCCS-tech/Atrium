@@ -113,6 +113,30 @@
         <%= f.submit "Save", class: "btn btn-sm btn-tccs-primary px-3" %>
       <% end %>
     </div>
+
+    <hr class="my-3">
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="fw-semibold tccs-navy small">Recheck Interval</div>
+        <div class="small text-muted">
+          Re-run Offenders.io check if a visitor's last cleared check was more than <strong><%= @sex_offender_recheck_days %></strong> <%= "day".pluralize(@sex_offender_recheck_days) %> ago.
+          Set to <code>0</code> to check on every visit.
+        </div>
+      </div>
+
+      <%= form_with url: admin_tools_settings_path, method: :patch, class: "d-flex align-items-center gap-2" do |f| %>
+        <div class="input-group input-group-sm" style="width: 150px;">
+          <%= f.number_field :sex_offender_recheck_days,
+                value: @sex_offender_recheck_days,
+                min: 0,
+                max: 3650,
+                class: "form-control" %>
+          <span class="input-group-text">days</span>
+        </div>
+        <%= f.submit "Save", class: "btn btn-sm btn-tccs-primary px-3" %>
+      <% end %>
+    </div>
   </div>
 
   <!-- 3. Security Team Alert SMS -->

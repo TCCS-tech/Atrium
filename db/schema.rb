@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_015050) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_041500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -307,6 +307,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_015050) do
     t.string "license_state"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "last_offender_check_at"
     t.index ["email"], name: "index_users_on_email", unique: true, where: "((email IS NOT NULL) AND ((email)::text <> ''::text))"
     t.index ["google_uid"], name: "index_users_on_google_uid", unique: true, where: "((google_uid IS NOT NULL) AND ((google_uid)::text <> ''::text))"
     t.index ["lastname", "firstname"], name: "index_users_on_lastname_and_firstname"

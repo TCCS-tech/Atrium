@@ -62,4 +62,18 @@ class AdminToolsTest < ActionDispatch::IntegrationTest
     assert_redirected_to admin_tools_photo_crop_path
     assert_equal AppSetting::DEFAULT_PHOTO_CROPPER_PROMPT, AppSetting.photo_cropper_prompt
   end
+
+  test "admin can update Offenders.io recheck interval in settings" do
+    post dev_login_path(role: "admin")
+
+    patch admin_tools_settings_path, params: { sex_offender_recheck_days: "90" }
+    assert_redirected_to admin_tools_path
+    assert_equal 90, AppSetting.sex_offender_recheck_days
+
+    patch admin_tools_settings_path, params: { sex_offender_recheck_days: "0" }
+    assert_redirected_to admin_tools_path
+    assert_equal 0, AppSetting.sex_offender_recheck_days
+  ensure
+    AppSetting.set_sex_offender_recheck_days!(AppSetting::DEFAULT_SEX_OFFENDER_RECHECK_DAYS)
+  end
 end

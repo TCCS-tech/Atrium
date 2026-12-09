@@ -10,6 +10,14 @@ module Admin
           return
         end
 
+        if params.key?(:sex_offender_recheck_days)
+          days = [ params[:sex_offender_recheck_days].to_i, 0 ].max
+          AppSetting.set_sex_offender_recheck_days!(days)
+          msg = days.zero? ? "Offenders.io check will run on every visit." : "Offenders.io recheck interval set to every #{days} #{'day'.pluralize(days)}."
+          redirect_to admin_tools_path, notice: msg
+          return
+        end
+
         if params.key?(:kiosk_access_code)
           code = params[:kiosk_access_code].to_s.strip
           AppSetting.set_kiosk_access_code!(code)

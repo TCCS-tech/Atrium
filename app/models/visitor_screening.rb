@@ -36,21 +36,35 @@ class VisitorScreening
     end
 
     if AppSetting.sex_offender_check_enabled?
-      registry_result = SexOffenderRegistry.check(
-        firstname: @visitor.firstname,
-        lastname: @visitor.lastname,
-        date_of_birth: @visitor.date_of_birth
-      )
-      offender_match = registry_result.match?
-      raw_response = registry_result.raw_response || {}
+      if recently_cleared?
+        recheck_days = AppSetting.sex_offender_recheck_days
+        offender_match = false
+        details["sex_offender_status"] = "cached"
+        raw_response = {
+          "status" => "cached",
+          "reason" => "Visitor cleared Offenders.io check within the last #{recheck_days} #{'day'.pluralize(recheck_days)}",
+          "last_checked_at" => @visitor.last_offender_check_at.iso8601,
+          "recheck_days" => recheck_days
+        }
+      else
+        registry_result = SexOffenderRegistry.check(
+          firstname: @visitor.firstname,
+          lastname: @visitor.lastname,
+          date_of_birth: @visitor.date_of_birth
+        )
+        offender_match = registry_result.match?
+        raw_response = registry_result.raw_response || {}
 
-      if offender_match
-        details["sex_offender_matches"] = registry_result.matches
-        details["sex_offender_provider"] = registry_result.provider
-      end
+        if offender_match
+          details["sex_offender_matches"] = registry_result.matches
+          details["sex_offender_provider"] = registry_result.provider
+        elsif registry_result.error.blank? && @visitor.persisted?
+          @visitor.update_column(:last_offender_check_at, Time.zone.now)
+        end
 
-      if registry_result.error.present?
-        details["sex_offender_error"] = registry_result.error
+        if registry_result.error.present?
+          details["sex_offender_error"] = registry_result.error
+        end
       end
     else
       offender_match = false
@@ -76,5 +90,15 @@ class VisitorScreening
       alert_details: details,
       sex_offender_raw_response: raw_response
     )
+  end
+
+  private
+
+  def recently_cleared?
+    recheck_days = AppSetting.sex_offender_recheck_days
+    return false if recheck_days <= 0
+    return false if @visitor.last_offender_check_at.blank?
+
+    @visitor.last_offender_check_at >= recheck_days.days.ago
   end
 end
