@@ -31,6 +31,12 @@ class User < ApplicationRecord
   scope :visitors, -> { where(role: %w[visitor user admin]) }
   scope :staff_accounts, -> { where(role: %w[user admin]) }
   scope :on_campus, -> { joins(:visits).merge(Visit.on_campus).distinct }
+  scope :visited_on, ->(date) {
+    range = date.in_time_zone.all_day
+    joins(:visits)
+      .where("COALESCE(visits.checked_in_at, visits.created_at) BETWEEN ? AND ?", range.begin, range.end)
+      .distinct
+  }
   scope :with_phone, -> { where.not(phone: [ nil, "" ]) }
   scope :search, ->(query) {
     return all if query.blank?

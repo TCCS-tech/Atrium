@@ -354,4 +354,27 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
     ScheduledAutoCheckoutJob.perform_now(visit_2.id, cancelled_target.to_i)
     assert visit_2.reload.checked_in?, "Cancelled auto sign-out must not sign visitor out"
   end
+
+  test "admin visitors directory filters by visited_on date" do
+    target_date = Date.new(2026, 12, 1)
+    other_date = Date.new(2026, 12, 2)
+
+    visited_target = User.create!(firstname: "TargetDay", lastname: "Visitor", user_type: "guardian")
+    visited_other = User.create!(firstname: "OtherDay", lastname: "Visitor", user_type: "guardian")
+    never_visited = User.create!(firstname: "NeverVisited", lastname: "Person", user_type: "guardian")
+
+    # Two visits on target_date should only list the visitor once
+    visited_target.visits.create!(status: "checked_out", checked_in_at: target_date.in_time_zone.change(hour: 9))
+    visited_target.visits.create!(status: "checked_out", checked_in_at: target_date.in_time_zone.change(hour: 14))
+    visited_other.visits.create!(status: "checked_out", checked_in_at: other_date.in_time_zone.change(hour: 10))
+
+    post dev_login_path(role: "admin")
+    get admin_visitors_path(visited_on: target_date.iso8601)
+    assert_response :success
+
+    assert_select "tbody tr", count: 1
+    assert_select "tbody tr a", text: "TargetDay Visitor", count: 1
+    refute_includes response.body, "OtherDay Visitor"
+    refute_includes response.body, never_visited.full_name
+  end
 end

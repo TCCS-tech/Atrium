@@ -13,11 +13,13 @@ module Admin
       @query = params[:q].to_s.strip
       @user_type = params[:user_type].presence
       @role = params[:role].presence
+      @visited_on = parse_date(params[:visited_on])
 
       scope = User.order(:lastname, :firstname)
       scope = scope.search(@query) if @query.present?
       scope = scope.where(user_type: @user_type) if @user_type.present? && User::USER_TYPES.include?(@user_type)
       scope = scope.where(role: @role) if @role.present? && User::ROLES.include?(@role)
+      scope = scope.visited_on(@visited_on) if @visited_on.present?
 
       @visitors = paginate(scope, per_page: 100)
     end
@@ -70,6 +72,14 @@ module Admin
 
     def visitor_params
       params.expect(user: [ :firstname, :lastname, :phone, :email, :company, :user_type, :role, :date_of_birth ])
+    end
+
+    def parse_date(value)
+      return nil if value.blank?
+
+      Date.iso8601(value.to_s.strip)
+    rescue Date::Error
+      nil
     end
   end
 end
