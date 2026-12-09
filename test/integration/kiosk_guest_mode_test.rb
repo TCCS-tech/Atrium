@@ -48,7 +48,7 @@ class KioskGuestModeTest < ActionDispatch::IntegrationTest
 
     post kiosk_registrations_path, params: {
       location: "gate",
-      user: { firstname: "Qr", lastname: "Visitor", user_type: "guardian" }
+      user: { firstname: "Qr", lastname: "Visitor", phone: "7605550111", date_of_birth: "1982-04-10", user_type: "guardian" }
     }
     own_visit = Visit.last
     assert_redirected_to kiosk_visit_path(own_visit)

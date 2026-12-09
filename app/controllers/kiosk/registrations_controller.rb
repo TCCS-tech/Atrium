@@ -24,7 +24,7 @@ module Kiosk
       end
       @visitor.assign_license!(license_number: @license_number, state: @visitor.license_state)
 
-      if @visitor.save
+      if @visitor.save(context: :kiosk_registration)
         session.delete(:pending_scan)
         LicensePhotoCropper.crop_and_attach(@visitor) if @visitor.license_front_image.attached?
         visit = Visit::CheckIn.perform!(@visitor, location: @location)

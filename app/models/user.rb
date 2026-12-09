@@ -23,6 +23,7 @@ class User < ApplicationRecord
   normalizes :license_state, with: ->(v) { v.to_s.strip.upcase.presence }
 
   validates :firstname, :lastname, presence: true
+  validates :phone, :date_of_birth, presence: true, on: :kiosk_registration
   validates :email, uniqueness: { case_sensitive: false }, allow_blank: true
   validates :google_uid, uniqueness: true, allow_blank: true
 

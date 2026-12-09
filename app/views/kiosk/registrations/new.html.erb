@@ -74,8 +74,8 @@
                 <%= f.text_field :lastname, required: true, autocomplete: "family-name", class: "form-control form-control-lg" %>
               </div>
               <div class="col-12 col-sm-6 col-md-4 col-lg-6">
-                <%= f.label :date_of_birth, "Date of Birth", class: "form-label" %>
-                <%= f.date_field :date_of_birth, class: "form-control form-control-lg" %>
+                <%= f.label :date_of_birth, "Date of Birth *", class: "form-label" %>
+                <%= f.date_field :date_of_birth, required: true, class: "form-control form-control-lg" %>
               </div>
               <div class="col-12 col-sm-6 col-md-4 col-lg-6">
                 <%= f.label :user_type, "Visitor Type *", class: "form-label" %>
@@ -89,8 +89,8 @@
                 <%= f.text_field :company, class: "form-control form-control-lg", placeholder: "Optional" %>
               </div>
               <div class="col-12 col-sm-6">
-                <%= f.label :phone, "Mobile Phone (Optional)", class: "form-label" %>
-                <%= f.telephone_field :phone, autocomplete: "tel", class: "form-control form-control-lg", placeholder: "(760) 555-0123" %>
+                <%= f.label :phone, "Mobile Phone *", class: "form-label" %>
+                <%= f.telephone_field :phone, required: true, autocomplete: "tel", class: "form-control form-control-lg", placeholder: "(760) 555-0123" %>
                 <div class="form-text">Used for campus safety SMS alerts while on site.</div>
               </div>
               <div class="col-12 col-sm-6">
@@ -104,7 +104,7 @@
             <div class="kiosk-section-heading">
               <span class="kiosk-section-num">2</span>
               <div>
-                <h2 class="kiosk-section-title">ID Badge Photo</h2>
+                <h2 class="kiosk-section-title">Driver License Photo</h2>
                 <p class="kiosk-section-sub">We'll automatically crop your portrait from the front of your ID.</p>
               </div>
             </div>

@@ -115,12 +115,28 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, "First-Time Visitor Registration"
 
+    # Missing phone and date_of_birth are rejected
     post kiosk_registrations_path, params: {
       license_number: "V99999",
       location: "gate",
       user: {
         firstname: "New",
         lastname: "Vendor",
+        user_type: "vendor",
+        license_state: "CA"
+      }
+    }
+    assert_response :unprocessable_entity
+    assert_includes response.body, "Phone can&#39;t be blank"
+    assert_includes response.body, "Date of birth can&#39;t be blank"
+
+    post kiosk_registrations_path, params: {
+      license_number: "V99999",
+      location: "gate",
+      user: {
+        firstname: "New",
+        lastname: "Vendor",
+        date_of_birth: "1985-06-15",
         phone: "7605550188",
         email: "new.vendor@example.com",
         company: "Acme Electric",
@@ -147,7 +163,7 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
     }
     # Since no license/DOB match yet, register them
     post kiosk_registrations_path, params: {
-      user: { firstname: "Marcus", lastname: "Vance", phone: "7605550199", user_type: "guardian" }
+      user: { firstname: "Marcus", lastname: "Vance", phone: "7605550199", date_of_birth: "1980-05-12", user_type: "guardian" }
     }
 
     visit = Visit.last
