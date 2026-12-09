@@ -22,5 +22,8 @@ module Atrium
     # Store and display all timestamps in USA Pacific (do not store in UTC)
     config.time_zone = "Pacific Time (US & Canada)"
     config.active_record.default_timezone = :local
+
+    # Serve Active Storage blobs via proxy route so responses get immutable 1-year Cache-Control headers
+    config.active_storage.resolve_model_to_route = :rails_storage_proxy
   end
 end

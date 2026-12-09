@@ -2,7 +2,7 @@
   <td class="ps-4">
     <div class="d-flex align-items-center gap-3">
       <% if visit.visitor.badge_photo.attached? %>
-        <%= image_tag rails_blob_path(visit.visitor.badge_photo, only_path: true), class: "visitor-avatar", alt: visit.visitor.full_name %>
+        <%= image_tag rails_storage_proxy_path(visit.visitor.badge_photo, only_path: true), class: "visitor-avatar", alt: visit.visitor.full_name %>
       <% else %>
         <span class="visitor-avatar-placeholder">
           <%= visit.visitor.firstname.first %><%= visit.visitor.lastname.first %>

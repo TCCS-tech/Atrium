@@ -3,6 +3,7 @@ Rails.application.routes.draw do
   get "healthz" => "rails/health#show"
   get "manifest" => "rails/pwa#manifest", as: :pwa_manifest
   get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
+  mount ActiveStorageDB::Engine => "/active_storage_db"
 
   root "sessions#new"
 

@@ -45,7 +45,7 @@
     <div class="col-12 col-md-4">
       <div class="card border-0 shadow-sm rounded-4 p-4 text-center h-100">
         <% if @visitor.license_front_image.attached? %>
-          <%= link_to rails_blob_path(@visitor.license_front_image, disposition: "inline"), target: "_blank" do %>
+          <%= link_to rails_storage_proxy_path(@visitor.license_front_image, disposition: "inline"), target: "_blank" do %>
             <%= image_tag @visitor.license_front_image, class: "img-fluid rounded-3 border mb-3", style: "max-height: 150px; object-fit: contain;", alt: "Front of ID for #{@visitor.full_name}" %>
           <% end %>
           <div class="small fw-semibold text-dark">Original Front License Scan</div>
