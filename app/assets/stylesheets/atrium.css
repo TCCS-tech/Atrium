@@ -1528,6 +1528,132 @@ body {
   cursor: pointer;
 }
 
+/* Branded Kiosk Sign-Out Confirmation Modal */
+.kiosk-signout-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1090;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: rgba(7, 22, 41, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 1;
+  transition: opacity 0.4s ease;
+}
+
+.kiosk-signout-modal-backdrop.is-fading {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.kiosk-signout-modal-card {
+  position: relative;
+  width: 100%;
+  max-width: 540px;
+  padding: 2.5rem 2rem 2.25rem;
+  border-radius: 1.5rem;
+  background: #fff;
+  color: var(--tccs-navy);
+  text-align: center;
+  overflow: hidden;
+  box-shadow: 0 32px 64px -16px rgba(0, 0, 0, 0.55);
+  border-top: 6px solid var(--tccs-red);
+}
+
+.kiosk-signout-modal-close {
+  position: absolute;
+  top: 0.85rem;
+  right: 1rem;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 1.6rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.kiosk-signout-modal-close:hover {
+  background: #e2e8f0;
+  color: var(--tccs-navy);
+}
+
+.kiosk-signout-modal-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 1rem;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #1ea97c 0%, #13805d 100%);
+  color: #fff;
+  box-shadow: 0 12px 24px -10px rgba(19, 128, 93, 0.6);
+}
+
+.kiosk-signout-modal-icon svg {
+  width: 38px;
+  height: 38px;
+}
+
+.kiosk-signout-modal-eyebrow {
+  margin: 0 0 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--tccs-gold);
+}
+
+.kiosk-signout-modal-title {
+  margin: 0 0 0.6rem;
+  font-size: clamp(1.55rem, 3.8vw, 2rem);
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--tccs-navy);
+}
+
+.kiosk-signout-modal-body {
+  margin: 0;
+  font-size: 1.08rem;
+  color: #4b5870;
+}
+
+.kiosk-signout-modal-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 5px;
+  background: #e2e8f0;
+}
+
+.kiosk-signout-modal-progress-bar {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, var(--tccs-navy) 0%, var(--tccs-red) 100%);
+  transform-origin: left center;
+  animation: kioskSignoutCountdown 5s linear forwards;
+}
+
+@keyframes kioskSignoutCountdown {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
 @media (min-width: 560px) {
   .kiosk-visit-pass-with-photo {
     grid-template-columns: auto minmax(0, 1fr);

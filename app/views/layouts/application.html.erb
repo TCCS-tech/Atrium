@@ -89,9 +89,10 @@
       <% end %>
     <% end %>
 
-    <% if flash.any? && !content_for?(:hide_flash) %>
+    <% visible_flashes = flash.to_h.except("signed_out_visitor_name") %>
+    <% if visible_flashes.any? && !content_for?(:hide_flash) %>
       <div class="atrium-flash-stack d-print-none">
-        <% flash.each do |type, message| %>
+        <% visible_flashes.each do |type, message| %>
           <% is_alert = type.to_s == "alert" %>
           <% bs_class = is_alert ? "danger" : "success" %>
           <div class="alert alert-<%= bs_class %> alert-dismissible fade show shadow-lg mb-0"

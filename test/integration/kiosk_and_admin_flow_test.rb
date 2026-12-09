@@ -52,8 +52,15 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
 
     post kiosk_check_outs_path, params: { visit_id: visit.id }
     assert_redirected_to kiosk_root_path
+    assert_nil flash[:notice]
     assert visit.reload.checked_out?
     assert_equal "self", visit.checkout_method
+    follow_redirect!
+    assert_select ".atrium-flash-stack", count: 0
+    assert_select "[data-controller='signout-modal']" do
+      assert_select ".kiosk-signout-modal-title", text: /Sarah Miller is signed out\./
+      assert_select ".kiosk-signout-modal-close"
+    end
 
     # Scanning an ID that is not currently signed in shows a clear flash alert
     post kiosk_check_outs_path, params: {
@@ -376,5 +383,23 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
     assert_select "tbody tr a", text: "TargetDay Visitor", count: 1
     refute_includes response.body, "OtherDay Visitor"
     refute_includes response.body, never_visited.full_name
+  end
+
+  test "kiosk sign-out page lists visitors alphabetically by lastname, firstname without scanner" do
+    zoe = User.create!(firstname: "Zoe", lastname: "Zimmerman", user_type: "guardian")
+    adam = User.create!(firstname: "Adam", lastname: "Anderson", user_type: "guardian")
+    ben = User.create!(firstname: "Ben", lastname: "anderson", user_type: "guardian")
+
+    Visit::CheckIn.perform!(zoe, location: "elementary")
+    Visit::CheckIn.perform!(ben, location: "elementary")
+    Visit::CheckIn.perform!(adam, location: "elementary")
+
+    post dev_login_path(role: "user")
+    get new_kiosk_check_out_path
+    assert_response :success
+
+    assert_select "[data-controller='barcode-scanner']", count: 0
+    names = css_select(".kiosk-checkout-name").map { |el| el.text.strip }
+    assert_equal [ "Anderson, Adam", "anderson, Ben", "Zimmerman, Zoe" ], names
   end
 end

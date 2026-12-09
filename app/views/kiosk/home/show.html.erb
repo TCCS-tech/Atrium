@@ -69,3 +69,36 @@
     <% end %>
   </div>
 </main>
+
+<% if flash[:signed_out_visitor_name].present? %>
+  <div class="kiosk-signout-modal-backdrop"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="kioskSignoutModalTitle"
+       data-controller="signout-modal"
+       data-signout-modal-duration-value="5000"
+       data-action="click->signout-modal#backdropClick">
+    <div class="kiosk-signout-modal-card">
+      <button type="button"
+              class="kiosk-signout-modal-close"
+              aria-label="Close"
+              data-action="signout-modal#close">&times;</button>
+
+      <span class="kiosk-signout-modal-icon" aria-hidden="true">
+        <%= kiosk_icon :check, stroke_width: 2.5 %>
+      </span>
+
+      <p class="kiosk-signout-modal-eyebrow">Signed Out</p>
+      <h2 id="kioskSignoutModalTitle" class="kiosk-signout-modal-title">
+        <%= flash[:signed_out_visitor_name] %> is signed out.
+      </h2>
+      <p class="kiosk-signout-modal-body">
+        Thank you for visiting Tri-City Christian School!
+      </p>
+
+      <div class="kiosk-signout-modal-progress" aria-hidden="true">
+        <div class="kiosk-signout-modal-progress-bar"></div>
+      </div>
+    </div>
+  </div>
+<% end %>

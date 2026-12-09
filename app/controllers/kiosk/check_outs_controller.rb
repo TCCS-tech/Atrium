@@ -1,12 +1,15 @@
 module Kiosk
   class CheckOutsController < BaseController
     def new
+      scope = Visit.on_campus.joins(:visitor).includes(:visitor)
+        .order(Arel.sql("LOWER(users.lastname) ASC, LOWER(users.firstname) ASC"))
+
       if kiosk_guest_mode?
         guest_ids = Array(session[:kiosk_guest_visit_ids]).map(&:to_i)
-        @active_visits = Visit.on_campus.where(id: guest_ids).includes(:visitor).order(checked_in_at: :desc)
-      else
-        @active_visits = Visit.on_campus.includes(:visitor).order(checked_in_at: :desc)
+        scope = scope.where(id: guest_ids)
       end
+
+      @active_visits = scope
     end
 
     def create
@@ -14,7 +17,8 @@ module Kiosk
 
       if visit && (params[:visit_id].blank? || guest_owns_visit?(visit))
         visit.check_out!(method: "self")
-        redirect_to kiosk_root_path, notice: "Goodbye, #{visit.visitor.firstname}! You are signed out."
+        flash[:signed_out_visitor_name] = visit.visitor.full_name
+        redirect_to kiosk_root_path
       else
         msg = scanned_name.present? ? "#{scanned_name} is not currently signed in." : "User is not currently signed in."
         redirect_to new_kiosk_check_out_path, alert: msg
