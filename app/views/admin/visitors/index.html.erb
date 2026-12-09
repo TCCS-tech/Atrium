@@ -43,6 +43,8 @@
           <%= f.submit "Search", class: "btn btn-tccs-primary flex-grow-1" %>
           <% if @query.present? || @user_type.present? || @role.present? || @visited_on.present? %>
             <%= link_to "Clear", admin_visitors_path, class: "btn btn-outline-secondary" %>
+          <% else %>
+            <button type="button" class="btn btn-outline-secondary" disabled>Clear</button>
           <% end %>
         </div>
       <% end %>

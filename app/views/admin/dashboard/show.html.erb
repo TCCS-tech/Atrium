@@ -114,9 +114,20 @@
                 options_for_select([ [ "All Locations", "" ] ] + Visit::LOCATIONS.map { |l| [ l.titleize, l ] }, @location),
                 {},
                 class: "form-select", style: "width: auto;" %>
+          <% if @filter == "today" || @filter == "all" %>
+            <%= f.date_field :date,
+                  value: (@date || (@filter == "today" ? Date.current : nil))&.iso8601,
+                  class: "form-control",
+                  style: "width: auto;",
+                  aria: { label: "Filter by date" } %>
+          <% end %>
           <%= f.submit "Filter", class: "btn btn-tccs-primary" %>
-          <% if @query.present? || @user_type.present? || @location.present? %>
+          <% custom_date_active = (@filter == "all" && @date.present?) || (@filter == "today" && @date.present? && @date != Date.current) %>
+          <% has_active_filter = @query.present? || @user_type.present? || @location.present? || custom_date_active %>
+          <% if has_active_filter %>
             <%= link_to "Clear", admin_root_path(filter: @filter), class: "btn btn-outline-secondary" %>
+          <% else %>
+            <button type="button" class="btn btn-outline-secondary" disabled>Clear</button>
           <% end %>
         <% end %>
       </div>

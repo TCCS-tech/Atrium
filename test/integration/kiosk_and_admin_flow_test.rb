@@ -402,4 +402,36 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
     names = css_select(".kiosk-checkout-name").map { |el| el.text.strip }
     assert_equal [ "Anderson, Adam", "anderson, Ben", "Zimmerman, Zoe" ], names
   end
+
+  test "admin dashboard Today and All History tabs support date picker filter" do
+    day_one = Date.new(2026, 12, 1)
+    day_two = Date.new(2026, 12, 2)
+
+    v1 = User.create!(firstname: "DayOne", lastname: "Guest", user_type: "guardian")
+    v2 = User.create!(firstname: "DayTwo", lastname: "Guest", user_type: "guardian")
+
+    v1.visits.create!(status: "checked_out", checked_in_at: day_one.in_time_zone.change(hour: 10))
+    v2.visits.create!(status: "checked_out", checked_in_at: day_two.in_time_zone.change(hour: 10))
+
+    post dev_login_path(role: "admin")
+
+    # On Campus tab hides the date picker
+    get admin_root_path(filter: "on_campus")
+    assert_response :success
+    assert_select "input[type=date][name=date]", count: 0
+
+    # Today tab shows date picker and filters to selected date
+    get admin_root_path(filter: "today", date: day_one.iso8601)
+    assert_response :success
+    assert_select "input[type=date][name=date][value=?]", day_one.iso8601
+    assert_includes response.body, "DayOne Guest"
+    refute_includes response.body, "DayTwo Guest"
+
+    # All History tab shows date picker and filters to selected date
+    get admin_root_path(filter: "all", date: day_two.iso8601)
+    assert_response :success
+    assert_select "input[type=date][name=date][value=?]", day_two.iso8601
+    assert_includes response.body, "DayTwo Guest"
+    refute_includes response.body, "DayOne Guest"
+  end
 end

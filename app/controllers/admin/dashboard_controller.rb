@@ -8,10 +8,11 @@ module Admin
         return
       end
 
-      @filter = params[:filter].presence || "today"
+      @filter = params[:filter].presence || "on_campus"
       @query = params[:q].to_s.strip
       @user_type = params[:user_type].presence
       @location = params[:location].presence
+      @date = parse_date(params[:date])
 
       @pending_alerts = Visit.pending_alerts.includes(:visitor).recent
       @on_campus_count = Visit.on_campus.count
@@ -22,8 +23,8 @@ module Admin
       scope = case @filter
       when "on_campus" then scope.on_campus
       when "pending" then scope.pending_alerts
-      when "all" then scope
-      else scope.today
+      when "all" then @date.present? ? scope.on_date(@date) : scope
+      else @date.present? ? scope.on_date(@date) : scope.today
       end
 
       if @query.present?
@@ -39,6 +40,16 @@ module Admin
       end
 
       @visits = paginate(scope, per_page: 100)
+    end
+
+    private
+
+    def parse_date(value)
+      return nil if value.blank?
+
+      Date.iso8601(value.to_s.strip)
+    rescue Date::Error
+      nil
     end
   end
 end
