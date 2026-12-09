@@ -44,7 +44,12 @@
             method: :post,
             multipart: true,
             class: "kiosk-register-form",
-            data: { controller: "kiosk-location", kiosk_location_initial_value: (@location.presence || session[:kiosk_location]).to_s } do |f| %>
+            data: {
+              controller: "kiosk-location submit-loading",
+              kiosk_location_initial_value: (@location.presence || session[:kiosk_location]).to_s,
+              submit_loading_label_value: "Completing Registration...",
+              action: "submit->submit-loading#start"
+            } do |f| %>
         <%= hidden_field_tag :license_number, @license_number %>
         <%= hidden_field_tag :location, @location.presence || session[:kiosk_location], data: { kiosk_location_target: "input" } %>
         <%= f.hidden_field :license_state %>
@@ -139,21 +144,17 @@
                 <%= kiosk_icon :refresh %>
                 Retake Photo
               </button>
-              <label class="kiosk-btn kiosk-btn-ghost">
-                <%= kiosk_icon :image %>
-                Upload Photo
-                <%= f.file_field :license_front_image,
-                      accept: "image/*",
-                      capture: "environment",
-                      class: "d-none",
-                      data: { photo_capture_target: "fileInput", action: "change->photo-capture#previewFile" } %>
-              </label>
+              <%= f.file_field :license_front_image,
+                    accept: "image/*",
+                    capture: "environment",
+                    class: "d-none",
+                    data: { photo_capture_target: "fileInput", action: "change->photo-capture#previewFile" } %>
             </div>
           </div>
         </div>
 
         <div class="kiosk-register-submit">
-          <button type="submit" class="kiosk-btn kiosk-btn-primary">
+          <button type="submit" class="kiosk-btn kiosk-btn-primary" data-submit-loading-target="button">
             Complete Registration &amp; Sign In
             <%= kiosk_icon :arrow_right, stroke_width: 2.25 %>
           </button>
