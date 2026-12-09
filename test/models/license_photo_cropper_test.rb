@@ -21,4 +21,29 @@ class LicensePhotoCropperTest < ActiveSupport::TestCase
     assert visitor.badge_photo.attached?, "Cropped headshot should be stored"
     assert_not_equal visitor.license_front_image.blob_id, visitor.badge_photo.blob_id
   end
+
+  test "silently attaches generic headshot avatar when cropper service errors" do
+    original_adapter = ENV["PHOTO_CROPPER_ADAPTER"]
+    original_key = ENV["GEMINI_API_KEY"]
+    ENV["PHOTO_CROPPER_ADAPTER"] = "gemini"
+    ENV["GEMINI_API_KEY"] = ""
+
+    visitor = User.create!(firstname: "Fallback", lastname: "Visitor")
+    img = Vips::Image.black(400, 250, bands: 3).add([ 40, 80, 120 ]).cast(:uchar)
+    visitor.license_front_image.attach(
+      io: StringIO.new(img.write_to_buffer(".png")),
+      filename: "license_front.png",
+      content_type: "image/png"
+    )
+
+    assert LicensePhotoCropper.crop_and_attach(visitor)
+
+    visitor.reload
+    assert visitor.badge_photo.attached?
+    assert_equal "generic_headshot.png", visitor.badge_photo.filename.to_s
+    assert_equal File.binread(LicensePhotoCropper::GENERIC_AVATAR_PATH), visitor.badge_photo.download
+  ensure
+    ENV["PHOTO_CROPPER_ADAPTER"] = original_adapter
+    ENV["GEMINI_API_KEY"] = original_key
+  end
 end

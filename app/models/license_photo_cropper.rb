@@ -7,6 +7,7 @@ require "uri"
 class LicensePhotoCropper
   # Fallback portrait region for mock mode (card framed inside camera guide, 0..1000 scale)
   DEFAULT_PORTRAIT_BOX = { "ymin" => 220, "xmin" => 140, "ymax" => 760, "xmax" => 420 }.freeze
+  GENERIC_AVATAR_PATH = Rails.root.join("app/assets/images/generic_headshot.png")
 
   def self.crop_and_attach(visitor)
     new(visitor).crop_and_attach
@@ -30,6 +31,12 @@ class LicensePhotoCropper
     @visitor.license_front_image.open do |tempfile|
       with_normalized_orientation(tempfile.path) do |normalized_path|
         detection = detect_face_box(normalized_path, "image/jpeg")
+
+        if detection[:fallback]
+          Rails.logger.warn("[LicensePhotoCropper] Using generic headshot avatar for user #{@visitor.id}: #{detection[:error]}")
+          return attach_generic_avatar
+        end
+
         cropped_file = crop_image(normalized_path, detection[:box])
 
         if cropped_file
@@ -41,13 +48,13 @@ class LicensePhotoCropper
           cropped_file.close! if cropped_file.respond_to?(:close!)
           true
         else
-          attach_original_fallback(normalized_path)
+          attach_generic_avatar
         end
       end
     end
   rescue StandardError => e
     Rails.logger.error("[LicensePhotoCropper] Failed for user #{@visitor.id}: #{e.class} #{e.message}")
-    false
+    attach_generic_avatar
   end
 
   def crop_preview(file_path:, content_type: "image/jpeg")
@@ -55,14 +62,16 @@ class LicensePhotoCropper
 
     with_normalized_orientation(file_path) do |normalized_path|
       detection = detect_face_box(normalized_path, "image/jpeg")
-      cropped_file = crop_image(normalized_path, detection[:box])
+      cropped_file = detection[:fallback] ? nil : crop_image(normalized_path, detection[:box])
       elapsed_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000).round
 
       original_b64 = Base64.strict_encode64(File.binread(normalized_path))
-      cropped_b64 = if cropped_file
+      cropped_data_url = if cropped_file
         data = Base64.strict_encode64(File.binread(cropped_file.path))
         cropped_file.close! if cropped_file.respond_to?(:close!)
-        data
+        "data:image/jpeg;base64,#{data}"
+      elsif GENERIC_AVATAR_PATH.exist?
+        "data:image/png;base64,#{Base64.strict_encode64(File.binread(GENERIC_AVATAR_PATH))}"
       end
 
       {
@@ -72,7 +81,7 @@ class LicensePhotoCropper
         error: detection[:error],
         duration_ms: elapsed_ms,
         original_data_url: "data:image/jpeg;base64,#{original_b64}",
-        cropped_data_url: cropped_b64 ? "data:image/jpeg;base64,#{cropped_b64}" : nil
+        cropped_data_url: cropped_data_url
       }
     end
   end
@@ -287,12 +296,17 @@ class LicensePhotoCropper
     nil
   end
 
-  def attach_original_fallback(file_path)
+  def attach_generic_avatar
+    return false unless GENERIC_AVATAR_PATH.exist?
+
     @visitor.badge_photo.attach(
-      io: File.open(file_path),
-      filename: @visitor.license_front_image.filename.to_s,
-      content_type: "image/jpeg"
+      io: File.open(GENERIC_AVATAR_PATH, "rb"),
+      filename: "generic_headshot.png",
+      content_type: "image/png"
     )
     true
+  rescue StandardError => e
+    Rails.logger.error("[LicensePhotoCropper] Failed to attach generic avatar for user #{@visitor&.id}: #{e.class} #{e.message}")
+    false
   end
 end
