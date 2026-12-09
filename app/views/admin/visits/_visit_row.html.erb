@@ -11,7 +11,7 @@
       <div>
         <%= link_to visit.visitor.full_name, admin_visitor_path(visit.visitor), class: "fw-bold text-decoration-none tccs-navy" %>
         <div class="small text-muted">
-          <%= [ visit.visitor.phone, visit.visitor.email ].compact_blank.join(" · ").presence || "No contact info" %>
+          <%= format_phone(visit.visitor.phone).presence || "No phone" %>
         </div>
       </div>
     </div>

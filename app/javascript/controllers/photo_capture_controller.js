@@ -89,10 +89,15 @@ export default class extends Controller {
     const vh = video.videoHeight || 600
     const crop = this.guideCropRect(video, vw, vh)
 
-    canvas.width = crop.sw
-    canvas.height = crop.sh
+    const maxDimension = 1000
+    const downscale = Math.min(1, maxDimension / Math.max(crop.sw, crop.sh))
+    const outW = Math.max(1, Math.round(crop.sw * downscale))
+    const outH = Math.max(1, Math.round(crop.sh * downscale))
+
+    canvas.width = outW
+    canvas.height = outH
     const ctx = canvas.getContext("2d")
-    ctx.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, crop.sw, crop.sh)
+    ctx.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, outW, outH)
 
     canvas.toBlob((blob) => {
       if (!blob) return
@@ -107,7 +112,7 @@ export default class extends Controller {
       this.snapBtnTarget.classList.add("d-none")
       this.retakeBtnTarget.classList.remove("d-none")
       this.stopStream()
-    }, "image/jpeg", 0.9)
+    }, "image/jpeg", 0.82)
   }
 
   // Maps the on-screen dotted guide rectangle back into native video pixel coordinates,

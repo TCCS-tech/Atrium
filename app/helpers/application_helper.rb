@@ -11,4 +11,17 @@ module ApplicationHelper
       after
     ])
   end
+
+  def format_phone(phone)
+    return nil if phone.blank?
+
+    digits = phone.to_s.gsub(/\D/, "")
+    if digits.length == 11 && digits.start_with?("1")
+      number_to_phone(digits[1..], area_code: true)
+    elsif digits.length == 10
+      number_to_phone(digits, area_code: true)
+    else
+      phone.to_s
+    end
+  end
 end

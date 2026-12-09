@@ -1,6 +1,13 @@
 <% content_for :title, "Visitors Directory — Atrium Admin" %>
+<% content_for :head do %>
+  <%= turbo_refreshes_with method: :morph, scroll: :preserve %>
+<% end %>
+<%= turbo_stream_from "admin_visits" %>
 
-<div class="container-fluid px-3 px-lg-4 py-4">
+<div class="container-fluid px-3 px-lg-4 py-4"
+     data-controller="dashboard-refresh"
+     data-dashboard-refresh-url-value="<%= admin_visitors_path(format: :json) %>"
+     data-dashboard-refresh-version-value="<%= @visitors_version %>">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
       <h1 class="h3 fw-bold tccs-navy mb-0">Visitors & Users Directory</h1>

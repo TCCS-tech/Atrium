@@ -3,6 +3,13 @@ module Admin
     before_action :set_visitor, only: %i[show edit update destroy]
 
     def index
+      @visitors_version = "#{User.count}:#{User.maximum(:updated_at)&.to_f}:#{Visit.count}:#{Visit.maximum(:updated_at)&.to_f}"
+
+      if request.format.json?
+        render json: { version: @visitors_version }
+        return
+      end
+
       @query = params[:q].to_s.strip
       @user_type = params[:user_type].presence
       @role = params[:role].presence

@@ -26,6 +26,8 @@ class User < ApplicationRecord
   validates :email, uniqueness: { case_sensitive: false }, allow_blank: true
   validates :google_uid, uniqueness: true, allow_blank: true
 
+  after_commit :broadcast_admin_refresh, on: %i[create update destroy]
+
   scope :visitors, -> { where(role: %w[visitor user admin]) }
   scope :staff_accounts, -> { where(role: %w[user admin]) }
   scope :on_campus, -> { joins(:visits).merge(Visit.on_campus).distinct }
@@ -120,5 +122,11 @@ class User < ApplicationRecord
 
   def can_access_admin?
     admin?
+  end
+
+  private
+
+  def broadcast_admin_refresh
+    broadcast_refresh_to("admin_visits")
   end
 end
