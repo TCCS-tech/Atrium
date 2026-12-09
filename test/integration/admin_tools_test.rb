@@ -43,4 +43,23 @@ class AdminToolsTest < ActionDispatch::IntegrationTest
   ensure
     tempfile&.close!
   end
+
+  test "admin can update and reset the photo cropper prompt in AppSetting" do
+    post dev_login_path(role: "admin")
+
+    assert_equal AppSetting::DEFAULT_PHOTO_CROPPER_PROMPT, AppSetting.photo_cropper_prompt
+
+    custom_prompt = "Find the main driver headshot and return JSON with ymin, xmin, ymax, xmax."
+    patch admin_tools_photo_crop_path, params: { prompt: custom_prompt }
+    assert_redirected_to admin_tools_photo_crop_path
+    assert_equal custom_prompt, AppSetting.photo_cropper_prompt
+
+    follow_redirect!
+    assert_response :success
+    assert_includes response.body, custom_prompt
+
+    patch admin_tools_photo_crop_path, params: { reset: "1" }
+    assert_redirected_to admin_tools_photo_crop_path
+    assert_equal AppSetting::DEFAULT_PHOTO_CROPPER_PROMPT, AppSetting.photo_cropper_prompt
+  end
 end

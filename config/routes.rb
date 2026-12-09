@@ -44,7 +44,7 @@ Rails.application.routes.draw do
     resources :sms_broadcasts, only: %i[index create]
     resource :tools, only: %i[show] do
       resource :id_scan, only: %i[show], module: :tools
-      resource :photo_crop, only: %i[show create], module: :tools
+      resource :photo_crop, only: %i[show create update], module: :tools
       resource :screening, only: %i[create], module: :tools
       resource :settings, only: %i[update], module: :tools
       resource :oneroster_sync, only: %i[create], module: :tools

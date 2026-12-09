@@ -87,4 +87,25 @@
       </div>
     <% end %>
   </div>
+
+  <div class="card border-0 shadow-sm rounded-4 p-4 mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h2 class="h6 fw-bold tccs-navy mb-0">LLM Cropper Prompt</h2>
+      <span class="small text-muted">Stored in App Settings (used by live kiosk &amp; tester)</span>
+    </div>
+    <%= form_with url: admin_tools_photo_crop_path, method: :patch do |f| %>
+      <div class="mb-3">
+        <%= f.text_area :prompt, value: @prompt, rows: 3, class: "form-control font-monospace small" %>
+        <div class="form-text">
+          Must instruct the model to return a JSON object with integer keys <code>ymin</code>, <code>xmin</code>, <code>ymax</code>, <code>xmax</code> (0–1000 scale).
+        </div>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <%= f.submit "Save Prompt", class: "btn btn-tccs-primary btn-sm fw-semibold" %>
+        <button type="submit" name="reset" value="1" class="btn btn-outline-secondary btn-sm">
+          Reset to Default
+        </button>
+      </div>
+    <% end %>
+  </div>
 </div>

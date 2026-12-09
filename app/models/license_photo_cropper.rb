@@ -87,6 +87,10 @@ class LicensePhotoCropper
     "mock"
   end
 
+  def prompt_text
+    AppSetting.photo_cropper_prompt
+  end
+
   # Apply EXIF orientation once up front so the LLM and Vips use the exact same pixel coordinates
   def with_normalized_orientation(file_path)
     tmp = nil
@@ -130,7 +134,7 @@ class LicensePhotoCropper
       contents: [ {
         parts: [
           {
-            text: "Locate the primary portrait headshot (head and shoulders, centered on the person's face) on this ID card. Ignore any small ghost/watermark thumbnail portraits. Return ONLY a JSON object with integer keys ymin, xmin, ymax, xmax on a 0 to 1000 normalized scale."
+            text: prompt_text
           },
           {
             inline_data: { mime_type: content_type || "image/jpeg", data: encoded }
@@ -178,7 +182,7 @@ class LicensePhotoCropper
         content: [
           {
             type: "text",
-            text: "Locate the primary portrait headshot (head and shoulders, centered on the person's face) on this ID card. Ignore any small ghost/watermark thumbnail portraits. Return ONLY a JSON object with integer keys ymin, xmin, ymax, xmax on a 0 to 1000 normalized scale."
+            text: prompt_text
           },
           {
             type: "image_url",
