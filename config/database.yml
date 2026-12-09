@@ -22,17 +22,8 @@ test:
   password: <%= ENV.fetch("DATABASE_PASSWORD", "atrium_dev_password") %>
 
 # Production targets Neon PostgreSQL via DATABASE_URL (use Direct non-pooled endpoint)
+# Solid Queue tables live in the same primary database and schema (atrium).
 production:
-  primary: &primary_production
-    <<: *default
-    url: <%= ENV["DATABASE_URL"] %>
-    schema_search_path: <%= ENV.fetch("DATABASE_SCHEMA", "atrium") %>
-  cache:
-    <<: *primary_production
-    migrations_paths: db/cache_migrate
-  queue:
-    <<: *primary_production
-    migrations_paths: db/queue_migrate
-  cable:
-    <<: *primary_production
-    migrations_paths: db/cable_migrate
+  <<: *default
+  url: <%= ENV["DATABASE_URL"] %>
+  schema_search_path: <%= ENV.fetch("DATABASE_SCHEMA", "atrium") %>

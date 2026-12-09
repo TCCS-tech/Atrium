@@ -46,6 +46,7 @@ Rails.application.routes.draw do
       resource :photo_crop, only: %i[show create], module: :tools
       resource :screening, only: %i[create], module: :tools
       resource :settings, only: %i[update], module: :tools
+      resource :oneroster_sync, only: %i[create], module: :tools
       resources :scan_telemetry, only: %i[index], module: :tools do
         delete :destroy_all, on: :collection
       end

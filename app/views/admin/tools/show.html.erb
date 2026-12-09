@@ -350,5 +350,27 @@
     <div class="progress" style="height: 10px;" role="progressbar" aria-valuenow="<%= pct %>" aria-valuemin="0" aria-valuemax="100">
       <div class="progress-bar <%= bar_class %>" style="width: <%= pct %>%"></div>
     </div>
+
+    <hr class="my-4">
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="fw-semibold tccs-navy">OneRoster Roster Sync (Nightly at 2:00 AM PT)</div>
+        <div class="small text-muted">
+          Active: <strong><%= @oneroster_stats[:parents] %></strong> parents &middot;
+          <strong><%= @oneroster_stats[:students] %></strong> students &middot;
+          <strong><%= @oneroster_stats[:teachers] %></strong> teachers
+          (<%= @oneroster_stats[:archived] %> archived)
+          <% if @oneroster_stats[:last_synced_at] %>
+            &middot; Last sync: <%= @oneroster_stats[:last_synced_at].strftime("%b %-d, %Y %-I:%M %p %Z") %>
+          <% end %>
+        </div>
+      </div>
+      <%= button_to "Sync OneRoster Now",
+            admin_tools_oneroster_sync_path,
+            method: :post,
+            disabled: !@oneroster_stats[:configured],
+            class: "btn btn-sm btn-tccs-primary fw-semibold" %>
+    </div>
   </div>
 </div>

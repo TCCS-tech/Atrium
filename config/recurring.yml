@@ -2,6 +2,9 @@ production:
   auto_checkout_visitors:
     class: AutoCheckoutJob
     schedule: every day at 6pm
+  sync_oneroster_users:
+    class: SyncOnerosterUsersJob
+    schedule: every day at 2am
   prune_scan_telemetry:
     class: PruneScanTelemetryJob
     schedule: every day at 3am
@@ -10,6 +13,9 @@ development:
   auto_checkout_visitors:
     class: AutoCheckoutJob
     schedule: every day at 6pm
+  sync_oneroster_users:
+    class: SyncOnerosterUsersJob
+    schedule: every day at 2am
   prune_scan_telemetry:
     class: PruneScanTelemetryJob
     schedule: every day at 3am

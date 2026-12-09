@@ -23,6 +23,14 @@ db-down:
 server:
     mise exec -- bin/rails server --binding 0.0.0.0
 
+# Query OneRoster API (e.g. just oneroster /users limit:5 "filter:role='guardian'")
+oneroster ENDPOINT *PARAMS:
+    mise exec -- ruby script/oneroster.rb {{ENDPOINT}} {{PARAMS}}
+
+# Run full OneRoster users sync into Postgres (page-by-page)
+oneroster-sync:
+    mise exec -- bin/rails runner 'puts Oneroster::Sync.perform!.inspect'
+
 # Open Rails console
 console:
     mise exec -- bin/rails console

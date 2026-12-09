@@ -23,6 +23,14 @@ module Admin
       @security_alert_sms_enabled = AppSetting.security_alert_sms_enabled?
       @kiosk_access_code = AppSetting.kiosk_access_code
       @security_contacts = SecurityContact.alphabetical
+      @oneroster_stats = {
+        configured: Oneroster::Client.new.configured?,
+        parents: OnerosterUser.parents.count,
+        students: OnerosterUser.students.count,
+        teachers: OnerosterUser.teachers.count,
+        archived: OnerosterUser.archived.count,
+        last_synced_at: OnerosterUser.maximum(:updated_at)
+      }
     end
 
     def mask_api_key(value)
