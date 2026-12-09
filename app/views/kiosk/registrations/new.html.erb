@@ -105,7 +105,7 @@
               <span class="kiosk-section-num">2</span>
               <div>
                 <h2 class="kiosk-section-title">Driver License Photo</h2>
-                <p class="kiosk-section-sub">We'll automatically crop your portrait from the front of your ID.</p>
+                <p class="kiosk-section-sub">Fit the <strong>entire front</strong> of your license inside the dotted box &mdash; we'll automatically crop your portrait.</p>
               </div>
             </div>
 
@@ -113,10 +113,13 @@
               <div data-photo-capture-target="viewport" class="kiosk-scanner-viewport">
                 <div class="kiosk-scanner-idle" aria-hidden="true">
                   <%= kiosk_icon :camera, stroke_width: 1.5 %>
-                  <span>Position front of ID</span>
+                  <span>Fit entire front of license</span>
                 </div>
                 <video data-photo-capture-target="video" autoplay playsinline webkit-playsinline muted></video>
                 <div data-photo-capture-target="guide" class="kiosk-scanner-guide"></div>
+                <div class="kiosk-photo-guide-hint" aria-hidden="true">
+                  Fit entire front of license inside box
+                </div>
               </div>
               <canvas data-photo-capture-target="canvas" class="d-none"></canvas>
               <img data-photo-capture-target="preview" class="kiosk-photo-preview d-none" alt="Captured ID preview">
