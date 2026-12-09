@@ -1454,6 +1454,80 @@ body {
   gap: 0.75rem;
 }
 
+.kiosk-auto-checkout {
+  margin-bottom: 1.25rem;
+  padding: 0.9rem 1rem;
+  border-radius: 0.95rem;
+  background: #f5f7fb;
+  border: 1px solid #e1e6f0;
+  text-align: center;
+}
+
+.kiosk-auto-checkout-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #4b5870;
+  margin-bottom: 0.6rem;
+}
+
+.kiosk-auto-checkout-options {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.kiosk-auto-checkout-options form {
+  margin: 0;
+}
+
+.kiosk-auto-checkout-btn {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: var(--tccs-navy);
+  font-weight: 700;
+  font-size: 0.92rem;
+  padding: 0.45rem 1.05rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.kiosk-auto-checkout-btn:hover {
+  background: var(--tccs-navy);
+  border-color: var(--tccs-navy);
+  color: #fff;
+}
+
+.kiosk-auto-checkout-scheduled {
+  margin-top: 0.65rem;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: #0f5132;
+  background: #d1e7dd;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+}
+
+.kiosk-auto-checkout-scheduled form {
+  margin: 0;
+}
+
+.kiosk-auto-checkout-cancel {
+  border: 0;
+  background: transparent;
+  color: #0f5132;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: underline;
+  padding: 0;
+  cursor: pointer;
+}
+
 @media (min-width: 560px) {
   .kiosk-visit-pass-with-photo {
     grid-template-columns: auto minmax(0, 1fr);

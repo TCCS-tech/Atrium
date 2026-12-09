@@ -50,6 +50,9 @@
       <% if visit.overridden? %>
         <span class="badge bg-warning text-dark">Override</span>
       <% end %>
+      <% if visit.auto_checkout_at.present? %>
+        <div class="small text-muted mt-1">Auto out <%= visit.auto_checkout_at.strftime("%-I:%M %p") %></div>
+      <% end %>
     <% when "pending_review" %>
       <span class="badge bg-danger">Alert: <%= visit.alert_reason_label %></span>
     <% when "checked_out" %>

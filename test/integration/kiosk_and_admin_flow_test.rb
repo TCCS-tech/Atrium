@@ -309,4 +309,49 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
       assert_select ".badge", text: "No child found", count: 0
     end
   end
+
+  test "visitor can schedule, change, and cancel timed auto sign-out on final check-in page" do
+    visitor = User.create!(firstname: "Quick", lastname: "Dropoff", user_type: "guardian")
+    visit = Visit::CheckIn.perform!(visitor, location: "elementary")
+
+    post dev_login_path(role: "user")
+
+    get kiosk_visit_path(visit)
+    assert_response :success
+    assert_includes response.body, "Quick visit? Auto sign-out after:"
+    assert_includes response.body, "15 min"
+    assert_includes response.body, "30 min"
+    assert_includes response.body, "60 min"
+
+    # Schedule 15 min auto sign-out
+    assert_enqueued_with(job: ScheduledAutoCheckoutJob) do
+      patch kiosk_visit_auto_checkout_path(visit, minutes: 15)
+    end
+    assert_redirected_to kiosk_visit_path(visit)
+    first_target = visit.reload.auto_checkout_at
+    assert_not_nil first_target
+
+    # Change mind to 60 min: old 15-min job becomes a no-op
+    patch kiosk_visit_auto_checkout_path(visit, minutes: 60)
+    second_target = visit.reload.auto_checkout_at
+    assert_operator second_target, :>, first_target
+
+    ScheduledAutoCheckoutJob.perform_now(visit.id, first_target.to_i)
+    assert visit.reload.checked_in?, "Stale 15-min job must not sign out after switching to 60 min"
+
+    # Matching 60-min job signs visitor out cleanly
+    ScheduledAutoCheckoutJob.perform_now(visit.id, second_target.to_i)
+    assert visit.reload.checked_out?
+    assert_equal "auto", visit.checkout_method
+
+    # Cancelling auto sign-out clears timestamp and prevents scheduled job from signing out
+    visit_2 = Visit::CheckIn.perform!(visitor, location: "gate")
+    patch kiosk_visit_auto_checkout_path(visit_2, minutes: 30)
+    cancelled_target = visit_2.reload.auto_checkout_at
+    delete kiosk_visit_auto_checkout_path(visit_2)
+    assert_nil visit_2.reload.auto_checkout_at
+
+    ScheduledAutoCheckoutJob.perform_now(visit_2.id, cancelled_target.to_i)
+    assert visit_2.reload.checked_in?, "Cancelled auto sign-out must not sign visitor out"
+  end
 end

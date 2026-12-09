@@ -18,7 +18,9 @@ Rails.application.routes.draw do
     root "home#show"
     resources :check_ins, only: %i[new create]
     resources :registrations, only: %i[new create]
-    resources :visits, only: %i[show]
+    resources :visits, only: %i[show] do
+      resource :auto_checkout, only: %i[update destroy], module: :visits
+    end
     resources :check_outs, only: %i[new create]
     resources :scan_telemetry, only: %i[create]
   end

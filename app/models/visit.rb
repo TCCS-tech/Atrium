@@ -2,6 +2,7 @@ class Visit < ApplicationRecord
   STATUSES = %w[pending_review checked_in checked_out denied].freeze
   CHECKOUT_METHODS = %w[self admin auto].freeze
   LOCATIONS = %w[elementary secondary gate].freeze
+  AUTO_CHECKOUT_MINUTES = [ 15, 30, 60 ].freeze
 
   enum :status, STATUSES.index_by(&:itself), default: "checked_in"
 
@@ -70,6 +71,20 @@ class Visit < ApplicationRecord
 
   def mark_badge_printed!
     update!(badge_printed_at: Time.zone.now)
+  end
+
+  def schedule_auto_checkout!(minutes)
+    mins = minutes.to_i
+    raise ArgumentError, "Invalid auto checkout duration: #{minutes}" unless AUTO_CHECKOUT_MINUTES.include?(mins)
+
+    target_time = mins.minutes.from_now.change(usec: 0)
+    update!(auto_checkout_at: target_time)
+    ScheduledAutoCheckoutJob.set(wait_until: target_time).perform_later(id, target_time.to_i)
+    target_time
+  end
+
+  def cancel_auto_checkout!
+    update!(auto_checkout_at: nil)
   end
 
   def ensure_security_alert_token!

@@ -85,6 +85,29 @@
             </dl>
           </div>
 
+          <div class="kiosk-auto-checkout">
+            <div class="kiosk-auto-checkout-label">
+              Quick visit? Auto sign-out after:
+            </div>
+            <div class="kiosk-auto-checkout-options">
+              <% Visit::AUTO_CHECKOUT_MINUTES.each do |mins| %>
+                <%= button_to "#{mins} min",
+                      kiosk_visit_auto_checkout_path(visit, minutes: mins),
+                      method: :patch,
+                      class: "kiosk-auto-checkout-btn" %>
+              <% end %>
+            </div>
+            <% if visit.auto_checkout_at.present? %>
+              <div class="kiosk-auto-checkout-scheduled">
+                <span>Auto sign-out scheduled for <strong><%= visit.auto_checkout_at.strftime("%-I:%M %p %Z") %></strong></span>
+                <%= button_to "Cancel",
+                      kiosk_visit_auto_checkout_path(visit),
+                      method: :delete,
+                      class: "kiosk-auto-checkout-cancel" %>
+              </div>
+            <% end %>
+          </div>
+
           <div class="kiosk-visit-actions">
             <%= link_to visit_badge_path(visit, auto_print: 1),
                   target: "_blank",
