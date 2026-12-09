@@ -99,7 +99,7 @@
             </div>
             <% if visit.auto_checkout_at.present? %>
               <div class="kiosk-auto-checkout-scheduled">
-                <span>Auto sign-out scheduled for <strong><%= visit.auto_checkout_at.strftime("%-I:%M %p %Z") %></strong></span>
+                <span>Auto sign-out scheduled for <br><strong><%= visit.auto_checkout_at.strftime("%-I:%M %p %Z") %></strong></span>
                 <%= button_to "Cancel",
                       kiosk_visit_auto_checkout_path(visit),
                       method: :delete,
