@@ -1,7 +1,13 @@
 <% content_for :title, "Admin Dashboard — Atrium" %>
+<% content_for :head do %>
+  <%= turbo_refreshes_with method: :morph, scroll: :preserve %>
+<% end %>
 <%= turbo_stream_from "admin_visits" %>
 
-<div class="container-fluid px-3 px-lg-4 py-4" data-controller="json-modal offenders-modal">
+<div class="container-fluid px-3 px-lg-4 py-4"
+     data-controller="json-modal offenders-modal dashboard-refresh"
+     data-dashboard-refresh-url-value="<%= admin_root_path(format: :json) %>"
+     data-dashboard-refresh-version-value="<%= @visits_version %>">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div>
       <h1 class="h3 fw-bold tccs-navy mb-0">Front Desk Live Log</h1>
@@ -140,7 +146,7 @@
   </div>
 
   <!-- Screening JSON Review Modal -->
-  <div class="modal fade" tabindex="-1" aria-hidden="true" data-json-modal-target="modal">
+  <div id="screeningJsonModal" class="modal fade" tabindex="-1" aria-hidden="true" data-turbo-permanent data-json-modal-target="modal">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content border-0 shadow rounded-4">
         <div class="modal-header tccs-navbar text-white">
@@ -162,7 +168,7 @@
   </div>
 
   <!-- Friendly Offender Records Modal -->
-  <div class="modal fade" tabindex="-1" aria-hidden="true" data-offenders-modal-target="modal">
+  <div id="offendersRecordsModal" class="modal fade" tabindex="-1" aria-hidden="true" data-turbo-permanent data-offenders-modal-target="modal">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content border-0 shadow rounded-4">
         <div class="modal-header tccs-navbar text-white">
@@ -201,7 +207,7 @@
 </div>
 
 <!-- SMS-Ready Help Modal -->
-<div class="modal fade" id="smsReadyHelpModal" tabindex="-1" aria-labelledby="smsReadyHelpModalLabel" aria-hidden="true">
+<div class="modal fade" id="smsReadyHelpModal" tabindex="-1" aria-labelledby="smsReadyHelpModalLabel" aria-hidden="true" data-turbo-permanent>
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content border-0 shadow rounded-4">
       <div class="modal-header tccs-navbar text-white">
@@ -224,7 +230,7 @@
 </div>
 
 <!-- Mass SMS Modal -->
-<div class="modal fade" id="smsBroadcastModal" tabindex="-1" aria-labelledby="smsBroadcastModalLabel" aria-hidden="true">
+<div class="modal fade" id="smsBroadcastModal" tabindex="-1" aria-labelledby="smsBroadcastModalLabel" aria-hidden="true" data-turbo-permanent>
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content border-0 shadow rounded-4">
       <%= form_with url: admin_sms_broadcasts_path, method: :post do |f| %>

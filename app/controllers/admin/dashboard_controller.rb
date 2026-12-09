@@ -1,6 +1,13 @@
 module Admin
   class DashboardController < BaseController
     def show
+      @visits_version = "#{Visit.count}:#{Visit.maximum(:updated_at)&.to_f}"
+
+      if request.format.json?
+        render json: { version: @visits_version }
+        return
+      end
+
       @filter = params[:filter].presence || "today"
       @query = params[:q].to_s.strip
       @user_type = params[:user_type].presence

@@ -20,8 +20,7 @@ class Visit < ApplicationRecord
   scope :today, -> { where(visits: { created_at: Time.zone.now.all_day }) }
   scope :recent, -> { order(Arel.sql("COALESCE(visits.checked_in_at, visits.created_at) DESC")) }
 
-  after_create_commit :broadcast_admin_create
-  after_update_commit :broadcast_admin_update
+  after_commit :broadcast_admin_refresh, on: %i[create update destroy]
   after_update_commit :broadcast_kiosk_update
 
   def flagged?
@@ -106,38 +105,8 @@ class Visit < ApplicationRecord
 
   private
 
-  def broadcast_admin_create
-    broadcast_prepend_to(
-      "admin_visits",
-      target: "admin_visits_list",
-      partial: "admin/visits/visit_row",
-      locals: { visit: self }
-    )
-
-    if pending_review?
-      broadcast_prepend_to(
-        "admin_visits",
-        target: "admin_pending_alerts",
-        partial: "admin/visits/alert_card",
-        locals: { visit: self }
-      )
-    end
-  end
-
-  def broadcast_admin_update
-    broadcast_replace_to(
-      "admin_visits",
-      target: ActionView::RecordIdentifier.dom_id(self, :admin_row),
-      partial: "admin/visits/visit_row",
-      locals: { visit: self }
-    )
-
-    unless pending_review?
-      broadcast_remove_to(
-        "admin_visits",
-        target: ActionView::RecordIdentifier.dom_id(self, :alert_card)
-      )
-    end
+  def broadcast_admin_refresh
+    broadcast_refresh_to("admin_visits")
   end
 
   def broadcast_kiosk_update
