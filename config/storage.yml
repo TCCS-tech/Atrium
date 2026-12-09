@@ -3,7 +3,7 @@ test:
   root: <%= Rails.root.join("tmp/storage") %>
 
 db:
-  service: DB
+  service: EncryptedDB
 
 local:
   service: Disk

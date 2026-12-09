@@ -30,6 +30,62 @@ Visit `http://localhost:3000`. In development, quick sign-in buttons are provide
 
 Copy `.env.example` to `.env` and fill in any live provider keys (`GOOGLE_CLIENT_ID`, `OFFENDERS_IO_API_KEY`, `GEMINI_API_KEY`/`OPENAI_API_KEY`, `TWILIO_*`, `PRINTNODE_*`, `DATABASE_URL`). All external adapters default to safe local `:mock` / `:browser` modes when keys are unset.
 
+## Attachment Storage & Encryption
+
+Visitor badge headshots and front driver's license photos are stored directly in PostgreSQL (`active_storage_db_files` via `active_storage_db`) instead of on a local disk, allowing stateless, zero-downtime deploys on Render with automatic Neon backups.
+
+Every attachment is **encrypted at rest before being written to PostgreSQL** by [`ActiveStorage::Service::EncryptedDBService`](lib/active_storage/service/encrypted_db_service.rb) and [`ActiveStorageDB::Encryptor`](lib/active_storage_db/encryptor.rb).
+
+### Cryptographic Design
+- **Cipher**: **AES-256-GCM** (authenticated encryption — detects any tampering or corruption).
+- **Key Derivation**: A dedicated 256-bit AES key is derived from the configured secret using **HKDF-SHA256** (`OpenSSL::KDF.hkdf`) with a fixed application salt and info string (`atrium:active_storage_db:aes-256-gcm:v1`).
+- **Per-File Nonce**: Every upload generates a fresh cryptographically random **96-bit (12-byte) IV**.
+- **Row-Binding (AAD)**: The Active Storage blob's `ref` key is passed as GCM Additional Authenticated Data (AAD), so an attacker with database access cannot swap encrypted image rows between visitors without triggering a decryption failure.
+- **Compact Binary Envelope**: Stored directly in the PostgreSQL `bytea` column with zero Base64 overhead (33 bytes total overhead per file):
+  ```text
+  [5 bytes: "ATRM\x01" magic + version] [12 bytes: IV] [16 bytes: GCM auth tag] [ciphertext...]
+  ```
+- **Fail-Closed Decryption**: Unencrypted or corrupted payloads raise `ActiveStorageDB::Encryptor::DecryptionError` rather than falling back to plaintext.
+
+### Key Management & Render Setup
+- The data-encryption keys live inside **`config/credentials.yml.enc`**, which is itself encrypted by your **Rails master key** (`config/master.key` locally, `RAILS_MASTER_KEY` in production):
+  ```yaml
+  active_storage_db:
+    primary_key: "<64-char hex key>"
+    previous_keys: []
+  ```
+- **Production (Render)**: Set `RAILS_MASTER_KEY` in your Render Web Service environment variables to the contents of `config/master.key`.
+- **Optional ENV Override**: If you prefer managing keys outside `config/credentials.yml.enc`, you may set `ACTIVE_STORAGE_ENCRYPTION_KEY` (and comma-separated `ACTIVE_STORAGE_PREVIOUS_ENCRYPTION_KEYS`), which take precedence over credentials.
+- **Back up `RAILS_MASTER_KEY`**: Store `RAILS_MASTER_KEY` in a password manager (e.g., 1Password/Bitwarden). If it is lost, encrypted photos stored in PostgreSQL cannot be recovered.
+
+### Rotating the Encryption Key (Zero Downtime)
+Because `ActiveStorageDB::Encryptor` always encrypts with `primary_key` and tries `[primary_key, *previous_keys]` on decrypt, you can rotate keys without downtime:
+
+1. Generate a new 32-byte key:
+   ```bash
+   bin/rails active_storage_db:generate_key
+   ```
+2. Open credentials (`EDITOR="code --wait" bin/rails credentials:edit`), move the current `primary_key` into `previous_keys`, and paste the new key as `primary_key`:
+   ```yaml
+   active_storage_db:
+     primary_key: "<new-64-char-hex-key>"
+     previous_keys:
+       - "<old-64-char-hex-key>"
+   ```
+3. Commit `config/credentials.yml.enc` and deploy. New uploads immediately use the new key while existing attachments continue decrypting via `previous_keys`.
+4. Re-encrypt all existing rows in PostgreSQL under the new primary key (idempotent):
+   ```bash
+   bin/rails active_storage_db:rotate_key
+   ```
+5. Once `rotate_key` completes, remove the old key from `previous_keys` in `config/credentials.yml.enc` and deploy.
+
+### Browser Caching & Privacy (`private, immutable`)
+- Atrium serves attachments through Rails' Active Storage **proxy route** (`config.active_storage.resolve_model_to_route = :rails_storage_proxy`), avoiding redirect round-trips and repeated database reads.
+- [`config/initializers/active_storage_encryption.rb`](config/initializers/active_storage_encryption.rb) forces proxy responses to emit **`Cache-Control: max-age=3155695200, private, immutable`**:
+  - Each visitor's photo is fetched and decrypted **once per browser**, eliminating repeat DB hits on Dashboard refreshes.
+  - Because `private` is set (instead of `public`), shared/intermediate proxies and CDNs are instructed **never** to cache decrypted visitor or driver's license images.
+  - Uploading a new photo creates a new blob with a new signed URL, so cache invalidation is automatic.
+
 ## Commands
 
 ```bash
