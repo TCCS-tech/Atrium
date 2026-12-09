@@ -2,7 +2,7 @@ import { Controller } from "@hotwired/stimulus"
 
 // Captures the front of a driver's license via tablet/phone camera and attaches it to the file input.
 export default class extends Controller {
-  static targets = ["viewport", "video", "canvas", "preview", "fileInput", "startBtn", "snapBtn", "retakeBtn"]
+  static targets = ["viewport", "video", "guide", "canvas", "preview", "fileInput", "startBtn", "snapBtn", "retakeBtn"]
 
   static values = {
     autoStart: { type: Boolean, default: true }
@@ -85,10 +85,14 @@ export default class extends Controller {
   capture() {
     const video = this.videoTarget
     const canvas = this.canvasTarget
-    canvas.width = video.videoWidth || 800
-    canvas.height = video.videoHeight || 600
+    const vw = video.videoWidth || 800
+    const vh = video.videoHeight || 600
+    const crop = this.guideCropRect(video, vw, vh)
+
+    canvas.width = crop.sw
+    canvas.height = crop.sh
     const ctx = canvas.getContext("2d")
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+    ctx.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, crop.sw, crop.sh)
 
     canvas.toBlob((blob) => {
       if (!blob) return
@@ -104,6 +108,43 @@ export default class extends Controller {
       this.retakeBtnTarget.classList.remove("d-none")
       this.stopStream()
     }, "image/jpeg", 0.9)
+  }
+
+  // Maps the on-screen dotted guide rectangle back into native video pixel coordinates,
+  // accounting for the video element's CSS object-fit: cover scaling and centering.
+  guideCropRect(video, vw, vh) {
+    const guide = this.hasGuideTarget
+      ? this.guideTarget
+      : (this.hasViewportTarget ? this.viewportTarget.querySelector(".kiosk-scanner-guide") : null)
+
+    if (!guide) {
+      return { sx: 0, sy: 0, sw: vw, sh: vh }
+    }
+
+    const videoRect = video.getBoundingClientRect()
+    const guideRect = guide.getBoundingClientRect()
+    if (videoRect.width <= 0 || videoRect.height <= 0 || guideRect.width <= 0 || guideRect.height <= 0) {
+      return { sx: 0, sy: 0, sw: vw, sh: vh }
+    }
+
+    const scale = Math.max(videoRect.width / vw, videoRect.height / vh)
+    const offsetX = (vw * scale - videoRect.width) / 2
+    const offsetY = (vh * scale - videoRect.height) / 2
+
+    const padX = guideRect.width * 0.18
+    const padY = guideRect.height * 0.18
+
+    const rawSx = (guideRect.left - padX - videoRect.left + offsetX) / scale
+    const rawSy = (guideRect.top - padY - videoRect.top + offsetY) / scale
+    const rawSw = (guideRect.width + padX * 2) / scale
+    const rawSh = (guideRect.height + padY * 2) / scale
+
+    const sx = Math.max(0, Math.min(vw - 1, Math.round(rawSx)))
+    const sy = Math.max(0, Math.min(vh - 1, Math.round(rawSy)))
+    const sw = Math.max(1, Math.min(vw - sx, Math.round(rawSw)))
+    const sh = Math.max(1, Math.min(vh - sy, Math.round(rawSh)))
+
+    return { sx, sy, sw, sh }
   }
 
   previewFile() {
