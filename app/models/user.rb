@@ -78,6 +78,13 @@ class User < ApplicationRecord
     end
   end
 
+  def self.find_by_phone(raw_phone)
+    normalized = normalize_phone(raw_phone)
+    return nil if normalized.blank?
+
+    find_by(phone: normalized)
+  end
+
   def self.from_google_omniauth(auth)
     email = auth.dig("info", "email").to_s.strip.downcase
     allowed_domain = ENV.fetch("ALLOWED_GOOGLE_DOMAIN", "tccs.org").strip.downcase

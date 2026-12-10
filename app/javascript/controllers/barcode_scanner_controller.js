@@ -359,7 +359,7 @@ export default class extends Controller {
       maxNumberOfSymbols: 1
     }
 
-    this.updateStatus("Scanning live — hold ID horizontally inside the dashed box...", "primary")
+    this.updateStatus("Scanning live — hold barcode horizontally inside the box...", "primary")
 
     const scheduleNext = () => {
       if (!this.scanning) return

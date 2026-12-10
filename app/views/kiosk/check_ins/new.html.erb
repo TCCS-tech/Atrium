@@ -5,6 +5,7 @@
 <% end %>
 
 <div data-controller="barcode-scanner kiosk-location"
+     data-barcode-scanner-auto-start-value="<%= @manual_phone_error.blank? %>"
      data-kiosk-location-initial-value="<%= session[:kiosk_location].to_s %>">
   <main class="kiosk-home kiosk-scan kiosk-accent-<%= @visitor_type || "guardian" %>">
     <div class="kiosk-scan-inner">
@@ -104,47 +105,69 @@
     </div>
   </main>
 
-  <%# Manual Entry Modal (also holds form targets auto-submitted on barcode scan). Lives outside
-      <main> so it isn't trapped beneath Bootstrap's backdrop by main's stacking context. %>
-  <div class="modal fade kiosk-modal kiosk-accent-<%= @visitor_type || "guardian" %>" id="manualEntryModal" tabindex="-1" aria-labelledby="manualEntryModalLabel" aria-hidden="true">
+  <%# Hidden form auto-submitted when the barcode scanner decodes a driver's license %>
+  <%= form_with url: kiosk_check_ins_path, scope: :scan, method: :post, class: "d-none", data: { turbo: false, barcode_scanner_target: "form" } do |f| %>
+    <%= f.hidden_field :location, value: session[:kiosk_location].presence || "elementary", data: { kiosk_location_target: "input" } %>
+    <%= f.hidden_field :visitor_type, value: @visitor_type if @visitor_type %>
+    <%= f.hidden_field :firstname, data: { barcode_scanner_target: "firstname" } %>
+    <%= f.hidden_field :lastname, data: { barcode_scanner_target: "lastname" } %>
+    <%= f.hidden_field :date_of_birth, data: { barcode_scanner_target: "dob" } %>
+    <%= f.hidden_field :license_number, data: { barcode_scanner_target: "licenseNumber" } %>
+    <%= f.hidden_field :license_state, data: { barcode_scanner_target: "licenseState" } %>
+  <% end %>
+
+  <%# Manual Entry Modal (returning visitors sign in by phone number only; cannot bypass ID registration).
+      Lives outside <main> so it isn't trapped beneath Bootstrap's backdrop by main's stacking context. %>
+  <div class="modal fade kiosk-modal kiosk-accent-<%= @visitor_type || "guardian" %>"
+       id="manualEntryModal"
+       tabindex="-1"
+       aria-labelledby="manualEntryModalLabel"
+       aria-hidden="true"
+       data-controller="manual-entry-modal"
+       data-manual-entry-modal-open-value="<%= @manual_phone_error.present? %>">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
         <div class="kiosk-modal-header">
           <div>
             <p class="kiosk-modal-eyebrow"><%= kiosk_visitor_type_label(@visitor_type) %> Sign In</p>
-            <h2 class="kiosk-modal-title" id="manualEntryModalLabel">Enter your details</h2>
+            <h2 class="kiosk-modal-title" id="manualEntryModalLabel">Sign in by phone number</h2>
           </div>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
         </div>
         <div class="kiosk-modal-body">
-          <%= form_with url: kiosk_check_ins_path, scope: :scan, method: :post, data: { turbo: false, barcode_scanner_target: "form" } do |f| %>
+          <div class="alert alert-danger small py-2 mb-3 <%= 'd-none' if @manual_phone_error.blank? %>"
+               role="alert"
+               data-manual-entry-modal-target="error">
+            <%= @manual_phone_error %>
+          </div>
+          <p class="small text-muted mb-3">
+            Already registered? Enter your mobile phone number to sign in. First-time visitors must scan their driver's license to register.
+          </p>
+          <%= form_with url: kiosk_check_ins_path,
+                scope: :scan,
+                method: :post,
+                data: {
+                  turbo: false,
+                  manual_entry_modal_target: "form",
+                  action: "submit->manual-entry-modal#submit"
+                } do |f| %>
             <%= f.hidden_field :location, value: session[:kiosk_location].presence || "elementary", data: { kiosk_location_target: "input" } %>
             <%= f.hidden_field :visitor_type, value: @visitor_type if @visitor_type %>
-            <div class="row g-3">
-              <div class="col-12 col-sm-6">
-                <%= f.label :firstname, "First Name", class: "form-label" %>
-                <%= f.text_field :firstname, required: true, autocomplete: "given-name", class: "form-control form-control-lg", placeholder: "e.g. Sarah", data: { barcode_scanner_target: "firstname" } %>
-              </div>
-              <div class="col-12 col-sm-6">
-                <%= f.label :lastname, "Last Name", class: "form-label" %>
-                <%= f.text_field :lastname, required: true, autocomplete: "family-name", class: "form-control form-control-lg", placeholder: "e.g. Miller", data: { barcode_scanner_target: "lastname" } %>
-              </div>
-              <div class="col-12 col-sm-5">
-                <%= f.label :date_of_birth, "Date of Birth", class: "form-label" %>
-                <%= f.date_field :date_of_birth, class: "form-control form-control-lg", data: { barcode_scanner_target: "dob" } %>
-              </div>
-              <div class="col-8 col-sm-4">
-                <%= f.label :license_number, "ID / License #", class: "form-label" %>
-                <%= f.text_field :license_number, class: "form-control form-control-lg", placeholder: "Optional", data: { barcode_scanner_target: "licenseNumber" } %>
-              </div>
-              <div class="col-4 col-sm-3">
-                <%= f.label :license_state, "State", class: "form-label" %>
-                <%= f.text_field :license_state, maxlength: 2, class: "form-control form-control-lg text-uppercase", placeholder: "CA", data: { barcode_scanner_target: "licenseState" } %>
-              </div>
+            <div class="mb-3">
+              <%= f.label :phone, "Mobile Phone Number", class: "form-label" %>
+              <%= f.telephone_field :phone,
+                    value: @manual_phone,
+                    required: true,
+                    autocomplete: "tel",
+                    class: "form-control form-control-lg",
+                    placeholder: "(760) 555-0123",
+                    data: { manual_entry_modal_target: "phone" } %>
             </div>
 
-            <button type="submit" class="kiosk-btn kiosk-btn-primary mt-4">
-              Continue Sign In
+            <button type="submit"
+                    class="kiosk-btn kiosk-btn-primary mt-3"
+                    data-manual-entry-modal-target="submitBtn">
+              Sign In
               <%= kiosk_icon :arrow_right, stroke_width: 2.25 %>
             </button>
           <% end %>
