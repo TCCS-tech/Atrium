@@ -121,7 +121,7 @@
                   style: "width: auto;",
                   aria: { label: "Filter by date" } %>
           <% end %>
-          <%= f.submit "Filter", class: "btn btn-tccs-primary" %>
+          <%= f.submit "Search", class: "btn btn-tccs-primary" %>
           <% custom_date_active = (@filter == "all" && @date.present?) || (@filter == "today" && @date.present? && @date != Date.current) %>
           <% has_active_filter = @query.present? || @user_type.present? || @location.present? || custom_date_active %>
           <% if has_active_filter %>
