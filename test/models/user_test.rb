@@ -10,9 +10,19 @@ class UserTest < ActiveSupport::TestCase
     assert_equal visitor, found
   end
 
-  test "normalizes US phone numbers" do
+  test "normalizes US phone numbers and enforces uniqueness" do
     visitor = User.create!(firstname: "Sam", lastname: "Lee", phone: "(760) 555-0144")
     assert_equal "+17605550144", visitor.phone
+
+    duplicate = User.new(firstname: "Other", lastname: "Person", phone: "760-555-0144")
+    assert_not duplicate.valid?
+    assert_includes duplicate.errors[:phone], "has already been taken"
+
+    # Multiple users with blank/nil phone are still allowed (e.g. staff accounts)
+    staff_1 = User.create!(firstname: "Staff", lastname: "One", phone: "")
+    staff_2 = User.create!(firstname: "Staff", lastname: "Two", phone: nil)
+    assert staff_1.persisted?
+    assert staff_2.persisted?
   end
 
   test "Google SSO enforces allowed domain" do

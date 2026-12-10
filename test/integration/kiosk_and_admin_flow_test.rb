@@ -154,7 +154,6 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
 
   test "blacklisted visitor triggers red alert and admin can override, force sign-out, and send SMS" do
     BlacklistEntry.create!(firstname: "Marcus", lastname: "Vance", notes: "Do not admit")
-    visitor = User.create!(firstname: "Marcus", lastname: "Vance", phone: "7605550199")
 
     # Kiosk scans blacklisted visitor
     post dev_login_path(role: "user")
@@ -481,5 +480,45 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
     assert_redirected_to kiosk_visit_path(visit)
     assert_equal returning.id, visit.visitor_id
     assert_equal "secondary", visit.location
+  end
+
+  test "admin can manually add a visitor with all profile fields" do
+    post dev_login_path(role: "admin")
+
+    get admin_visitors_path
+    assert_response :success
+    assert_select "a[href=?]", new_admin_visitor_path(kind: "visitor"), text: "Add Visitor"
+    assert_select "a[href=?]", new_admin_visitor_path, text: "Add Admin"
+
+    get new_admin_visitor_path(kind: "visitor")
+    assert_response :success
+    assert_includes response.body, "Add Visitor"
+
+    assert_difference "User.count", 1 do
+      post admin_visitors_path, params: {
+        kind: "visitor",
+        license_number: "D8887777",
+        user: {
+          firstname: "Manual",
+          lastname: "Guest",
+          user_type: "vendor",
+          date_of_birth: "1984-07-04",
+          phone: "(760) 555-0192",
+          email: "manual.guest@example.com",
+          company: "Pacific HVAC",
+          license_state: "CA"
+        }
+      }
+    end
+
+    created = User.find_by!(email: "manual.guest@example.com")
+    assert_redirected_to admin_visitor_path(created)
+    assert created.visitor?
+    assert created.vendor?
+    assert_equal "+17605550192", created.phone
+    assert_equal Date.new(1984, 7, 4), created.date_of_birth
+    assert_equal "Pacific HVAC", created.company
+    assert_equal "CA", created.license_state
+    assert_not_nil created.license_number_digest
   end
 end

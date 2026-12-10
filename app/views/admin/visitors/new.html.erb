@@ -1,16 +1,31 @@
-<% content_for :title, "Add Admin / User — Atrium Admin" %>
+<% is_visitor = @kind == "visitor" %>
+<% content_for :title, "#{is_visitor ? 'Add Visitor' : 'Add Admin'} — Atrium Admin" %>
 
 <div class="container py-4" style="max-width: 720px;">
   <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
-      <h1 class="h3 fw-bold tccs-navy mb-0">Add Admin / User</h1>
-      <p class="text-muted small mb-0">Pre-register a staff member by their Google email so they receive Admin (or Kiosk User) access on Google SSO sign-in.</p>
+      <h1 class="h3 fw-bold tccs-navy mb-0"><%= is_visitor ? "Add Visitor" : "Add Admin" %></h1>
+      <p class="text-muted small mb-0">
+        <% if is_visitor %>
+          Manually register a visitor profile with all details so they can sign in on future visits.
+        <% else %>
+          Pre-register a staff member by their Google email so they receive Admin access on Google SSO sign-in.
+        <% end %>
+      </p>
     </div>
     <%= link_to "Cancel", admin_visitors_path, class: "btn btn-outline-secondary" %>
   </div>
 
   <div class="card border-0 shadow-sm rounded-4 p-4">
-    <%= form_with model: @visitor, url: admin_visitors_path, method: :post do |f| %>
+    <%= form_with model: @visitor, url: admin_visitors_path, method: :post, multipart: is_visitor do |f| %>
+      <%= hidden_field_tag :kind, @kind %>
+      <% if is_visitor %>
+        <%= f.hidden_field :role, value: "visitor" %>
+      <% else %>
+        <%= f.hidden_field :role, value: "admin" %>
+        <%= f.hidden_field :user_type, value: "employee" %>
+      <% end %>
+
       <% if @visitor.errors.any? %>
         <div class="alert alert-danger">
           <ul class="mb-0">
@@ -19,44 +34,79 @@
         </div>
       <% end %>
 
-      <div class="row g-3">
-        <div class="col-md-6">
-          <%= f.label :firstname, "First Name *", class: "form-label fw-semibold" %>
-          <%= f.text_field :firstname, required: true, class: "form-control", placeholder: "e.g. Jane" %>
+      <% if is_visitor %>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <%= f.label :firstname, "First Name *", class: "form-label fw-semibold" %>
+            <%= f.text_field :firstname, required: true, class: "form-control", placeholder: "e.g. Sarah" %>
+          </div>
+          <div class="col-md-6">
+            <%= f.label :lastname, "Last Name *", class: "form-label fw-semibold" %>
+            <%= f.text_field :lastname, required: true, class: "form-control", placeholder: "e.g. Miller" %>
+          </div>
+          <div class="col-md-6">
+            <%= f.label :user_type, "Visitor Type *", class: "form-label fw-semibold" %>
+            <%= f.select :user_type, User::USER_TYPES.map { |t| [ t.titleize, t ] }, {}, class: "form-select" %>
+          </div>
+          <div class="col-md-6">
+            <%= f.label :date_of_birth, "Date of Birth *", class: "form-label fw-semibold" %>
+            <%= f.date_field :date_of_birth, required: true, class: "form-control" %>
+          </div>
+          <div class="col-md-6">
+            <%= f.label :phone, "Mobile Phone *", class: "form-label fw-semibold" %>
+            <%= f.telephone_field :phone, required: true, class: "form-control", placeholder: "(760) 555-0123" %>
+          </div>
+          <div class="col-md-6">
+            <%= f.label :email, "Email", class: "form-label fw-semibold" %>
+            <%= f.email_field :email, class: "form-control", placeholder: "visitor@example.com" %>
+          </div>
+          <div class="col-12">
+            <%= f.label :company, "Company / Affiliation", class: "form-label fw-semibold" %>
+            <%= f.text_field :company, class: "form-control", placeholder: "Optional" %>
+          </div>
+          <div class="col-md-8">
+            <%= label_tag :license_number, "ID / Driver License # (Optional)", class: "form-label fw-semibold" %>
+            <%= text_field_tag :license_number, @license_number, class: "form-control", placeholder: "Stored securely as a one-way hash" %>
+          </div>
+          <div class="col-md-4">
+            <%= f.label :license_state, "License State", class: "form-label fw-semibold" %>
+            <%= f.text_field :license_state, maxlength: 2, class: "form-control text-uppercase", placeholder: "CA" %>
+          </div>
+          <div class="col-12">
+            <%= f.label :license_front_image, "Driver License Photo (Optional)", class: "form-label fw-semibold" %>
+            <%= f.file_field :license_front_image, accept: "image/*", class: "form-control" %>
+            <div class="form-text">If uploaded, Atrium will automatically crop a badge headshot.</div>
+          </div>
         </div>
-        <div class="col-md-6">
-          <%= f.label :lastname, "Last Name *", class: "form-label fw-semibold" %>
-          <%= f.text_field :lastname, required: true, class: "form-control", placeholder: "e.g. Smith" %>
+      <% else %>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <%= f.label :firstname, "First Name *", class: "form-label fw-semibold" %>
+            <%= f.text_field :firstname, required: true, class: "form-control", placeholder: "e.g. Jane" %>
+          </div>
+          <div class="col-md-6">
+            <%= f.label :lastname, "Last Name *", class: "form-label fw-semibold" %>
+            <%= f.text_field :lastname, required: true, class: "form-control", placeholder: "e.g. Smith" %>
+          </div>
+          <div class="col-md-6">
+            <%= f.label :email, "Google Email *", class: "form-label fw-semibold" %>
+            <%= f.email_field :email, required: true, class: "form-control", placeholder: "name@#{ENV.fetch('ALLOWED_GOOGLE_DOMAIN', 'tccs.org')}" %>
+            <div class="form-text">Must match the email they use for Google SSO.</div>
+          </div>
+          <div class="col-md-6">
+            <%= f.label :phone, "Phone (Optional)", class: "form-label fw-semibold" %>
+            <%= f.telephone_field :phone, class: "form-control", placeholder: "(760) 555-0100" %>
+          </div>
+          <div class="col-12">
+            <%= f.label :company, "Department (Optional)", class: "form-label fw-semibold" %>
+            <%= f.text_field :company, class: "form-control", placeholder: "Tri-City Christian School" %>
+          </div>
         </div>
-        <div class="col-md-6">
-          <%= f.label :email, "Google Email *", class: "form-label fw-semibold" %>
-          <%= f.email_field :email, required: true, class: "form-control", placeholder: "name@#{ENV.fetch('ALLOWED_GOOGLE_DOMAIN', 'tccs.org')}" %>
-          <div class="form-text">Must match the email they use for Google SSO.</div>
-        </div>
-        <div class="col-md-6">
-          <%= f.label :phone, "Phone (Optional)", class: "form-label fw-semibold" %>
-          <%= f.telephone_field :phone, class: "form-control", placeholder: "(760) 555-0100" %>
-        </div>
-        <div class="col-md-6">
-          <%= f.label :role, "App Role *", class: "form-label fw-semibold" %>
-          <%= f.select :role,
-                [ [ "Admin (Full Access)", "admin" ], [ "User (Kiosk Only)", "user" ], [ "Visitor (No App Access)", "visitor" ] ],
-                {},
-                class: "form-select" %>
-        </div>
-        <div class="col-md-6">
-          <%= f.label :user_type, "User Type", class: "form-label fw-semibold" %>
-          <%= f.select :user_type, User::USER_TYPES.map { |t| [ t.titleize, t ] }, {}, class: "form-select" %>
-        </div>
-        <div class="col-12">
-          <%= f.label :company, "Company / Department (Optional)", class: "form-label fw-semibold" %>
-          <%= f.text_field :company, class: "form-control", placeholder: "Tri-City Christian School" %>
-        </div>
-      </div>
+      <% end %>
 
       <div class="mt-4 d-flex justify-content-end gap-2">
         <%= link_to "Cancel", admin_visitors_path, class: "btn btn-outline-secondary" %>
-        <%= f.submit "Add User", class: "btn btn-tccs-accent px-4 fw-semibold" %>
+        <%= f.submit(is_visitor ? "Add Visitor" : "Add Admin", class: "btn #{is_visitor ? 'btn-tccs-primary' : 'btn-tccs-accent'} px-4 fw-semibold") %>
       </div>
     <% end %>
   </div>

@@ -25,15 +25,37 @@ module Admin
     end
 
     def new
-      @visitor = User.new(role: "admin", user_type: "employee")
+      @kind = params[:kind] == "visitor" ? "visitor" : "admin"
+      @visitor = if @kind == "visitor"
+        User.new(role: "visitor", user_type: "guardian")
+      else
+        User.new(role: "admin", user_type: "employee")
+      end
     end
 
     def create
+      @kind = params[:kind] == "visitor" ? "visitor" : "admin"
       @visitor = User.new(visitor_params)
 
-      if @visitor.save
-        redirect_to admin_visitors_path, notice: "Added #{@visitor.full_name} (#{@visitor.role}). They can now sign in with Google SSO."
+      if @kind == "visitor"
+        @visitor.role = "visitor" if params.dig(:user, :role).blank?
+        @visitor.assign_license!(license_number: params[:license_number], state: @visitor.license_state)
       else
+        @visitor.role = "admin" if params.dig(:user, :role).blank?
+        @visitor.user_type = "employee" if params.dig(:user, :user_type).blank?
+      end
+
+      saved = @kind == "visitor" ? @visitor.save(context: :kiosk_registration) : @visitor.save
+
+      if saved
+        LicensePhotoCropper.crop_and_attach(@visitor) if @visitor.license_front_image.attached?
+        if @kind == "visitor"
+          redirect_to admin_visitor_path(@visitor), notice: "Added visitor #{@visitor.full_name}."
+        else
+          redirect_to admin_visitors_path, notice: "Added #{@visitor.full_name} as an Admin. They can now sign in with Google SSO."
+        end
+      else
+        @license_number = params[:license_number]
         render :new, status: :unprocessable_entity
       end
     end
@@ -71,7 +93,7 @@ module Admin
     end
 
     def visitor_params
-      params.expect(user: [ :firstname, :lastname, :phone, :email, :company, :user_type, :role, :date_of_birth ])
+      params.expect(user: [ :firstname, :lastname, :phone, :email, :company, :user_type, :role, :date_of_birth, :license_state, :license_front_image ])
     end
 
     def parse_date(value)

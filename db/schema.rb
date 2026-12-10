@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_050500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_005700) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -312,6 +312,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_050500) do
     t.index ["google_uid"], name: "index_users_on_google_uid", unique: true, where: "((google_uid IS NOT NULL) AND ((google_uid)::text <> ''::text))"
     t.index ["lastname", "firstname"], name: "index_users_on_lastname_and_firstname"
     t.index ["license_number_digest"], name: "index_users_on_license_number_digest"
+    t.index ["phone"], name: "index_users_on_unique_phone", unique: true, where: "((phone IS NOT NULL) AND ((phone)::text <> ''::text))"
     t.index ["role"], name: "index_users_on_role"
     t.index ["user_type"], name: "index_users_on_user_type"
   end

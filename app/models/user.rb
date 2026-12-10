@@ -24,6 +24,7 @@ class User < ApplicationRecord
 
   validates :firstname, :lastname, presence: true
   validates :phone, :date_of_birth, presence: true, on: :kiosk_registration
+  validates :phone, uniqueness: true, allow_blank: true
   validates :email, uniqueness: { case_sensitive: false }, allow_blank: true
   validates :google_uid, uniqueness: true, allow_blank: true
 
