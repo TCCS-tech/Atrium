@@ -17,6 +17,7 @@ Rails.application.routes.draw do
   namespace :kiosk do
     root "home#show"
     resources :check_ins, only: %i[new create]
+    resources :phone_check_ins, only: %i[new create]
     resources :registrations, only: %i[new create]
     resources :visits, only: %i[show] do
       resource :auto_checkout, only: %i[update destroy], module: :visits

@@ -1,0 +1,90 @@
+<% content_for :title, "Sign In by Phone — Atrium" %>
+<% content_for :body_class, "kiosk-home-body" %>
+
+<div data-controller="kiosk-location"
+     data-kiosk-location-initial-value="<%= session[:kiosk_location].to_s %>">
+  <main class="kiosk-home kiosk-scan kiosk-accent-<%= @visitor_type || "guardian" %>">
+    <div class="kiosk-scan-inner">
+      <div class="kiosk-scan-topbar">
+        <%= link_to new_kiosk_check_in_path(visitor_type: @visitor_type), data: { turbo: false }, class: "kiosk-glass-pill" do %>
+          <%= kiosk_icon :chevron_left, stroke_width: 2.5 %>
+          <span>Back to Scanner</span>
+        <% end %>
+
+        <% if kiosk_code_session? && session[:kiosk_location].present? %>
+          <span class="kiosk-glass-pill kiosk-location-pill" aria-label="Sign-in location">
+            <%= kiosk_icon :map_pin %>
+            <span><%= session[:kiosk_location].titleize %></span>
+          </span>
+        <% else %>
+          <label class="kiosk-glass-pill kiosk-location-pill">
+            <%= kiosk_icon :map_pin %>
+            <span class="visually-hidden">Sign-in location</span>
+            <select data-kiosk-location-target="select" data-action="change->kiosk-location#change">
+              <% Visit::LOCATIONS.each do |loc| %>
+                <option value="<%= loc %>" <%= "selected" if session[:kiosk_location] == loc %>><%= loc.titleize %></option>
+              <% end %>
+            </select>
+          </label>
+        <% end %>
+      </div>
+
+      <header class="kiosk-scan-header">
+        <p class="kiosk-home-eyebrow"><%= kiosk_visitor_type_label(@visitor_type) %> Sign In</p>
+        <h1 class="kiosk-scan-title">Sign in by phone number</h1>
+        <p class="kiosk-scan-lede">
+          Already registered? Enter your mobile phone number below. First-time visitors must scan their driver's license.
+        </p>
+      </header>
+
+      <section class="kiosk-scan-card" aria-label="Phone number sign-in">
+        <% if @error_message.present? %>
+          <div class="alert alert-danger small py-2 mb-0" role="alert">
+            <%= @error_message %>
+          </div>
+        <% end %>
+
+        <%= form_with url: kiosk_phone_check_ins_path,
+              scope: :phone_check_in,
+              method: :post,
+              data: {
+                controller: "submit-loading",
+                submit_loading_label_value: "Signing In...",
+                action: "submit->submit-loading#start"
+              } do |f| %>
+          <%= f.hidden_field :location, value: session[:kiosk_location].presence || "elementary", data: { kiosk_location_target: "input" } %>
+          <%= f.hidden_field :visitor_type, value: @visitor_type if @visitor_type %>
+
+          <div class="mb-3">
+            <%= f.label :phone, "Mobile Phone Number", class: "form-label fw-semibold" %>
+            <%= f.telephone_field :phone,
+                  value: @phone,
+                  required: true,
+                  autofocus: true,
+                  autocomplete: "tel",
+                  inputmode: "tel",
+                  class: "form-control form-control-lg",
+                  placeholder: "(760) 555-0123" %>
+          </div>
+
+          <button type="submit" class="kiosk-btn kiosk-btn-primary" data-submit-loading-target="button">
+            Sign In
+            <%= kiosk_icon :arrow_right, stroke_width: 2.25 %>
+          </button>
+        <% end %>
+
+        <div class="text-center pt-1">
+          <%= link_to "First time visiting? Scan your driver's license",
+                new_kiosk_check_in_path(visitor_type: @visitor_type),
+                data: { turbo: false },
+                class: "small fw-semibold text-decoration-none tccs-navy" %>
+        </div>
+      </section>
+
+      <footer class="kiosk-home-footer">
+        <%= kiosk_icon :shield, class: "kiosk-footer-icon" %>
+        Your phone number is used only to look up your existing visitor profile and campus safety alerts.
+      </footer>
+    </div>
+  </main>
+</div>

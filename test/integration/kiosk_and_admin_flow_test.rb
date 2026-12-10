@@ -451,41 +451,34 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
     refute_includes response.body, "DayOne Guest"
   end
 
-  test "manual entry modal only allows phone lookup and requires license registration when unmatched" do
+  test "phone check-in page looks up returning visitors by phone and requires license registration when unmatched" do
     returning = User.create!(firstname: "Phone", lastname: "Visitor", phone: "(760) 555-0177", user_type: "guardian")
     post dev_login_path(role: "user")
 
     get new_kiosk_check_in_path(visitor_type: "guardian")
     assert_response :success
-    assert_select "#manualEntryModal input[name='scan[phone]']", count: 1
-    assert_select "#manualEntryModal input[name='scan[firstname]']", count: 0
-    assert_select "#manualEntryModal input[name='scan[lastname]']", count: 0
+    assert_select "a[href=?]", new_kiosk_phone_check_in_path(visitor_type: "guardian")
+    assert_select "#manualEntryModal", count: 0
 
-    # Unknown phone number does NOT bypass to registration; renders inline error inside modal (no toast)
+    get new_kiosk_phone_check_in_path(visitor_type: "guardian")
+    assert_response :success
+    assert_select "input[name='phone_check_in[phone]']", count: 1
+
+    # Unknown phone number does NOT bypass to registration; renders inline error (no toast)
     assert_no_difference "Visit.count" do
-      post kiosk_check_ins_path, params: { scan: { phone: "760-555-9999", location: "elementary", visitor_type: "guardian" } }
+      post kiosk_phone_check_ins_path, params: { phone_check_in: { phone: "760-555-9999", location: "elementary", visitor_type: "guardian" } }
     end
     assert_response :unprocessable_entity
     assert_select ".atrium-flash-stack", count: 0
-    assert_select "#manualEntryModal[data-manual-entry-modal-open-value='true']" do
-      assert_select ".alert-danger", text: /driver's license/
-      assert_select "input[name='scan[phone]'][value='760-555-9999']"
-    end
+    assert_select ".alert-danger", text: /driver's license/
+    assert_select "input[name='phone_check_in[phone]'][value='760-555-9999']"
 
-    # JSON modal submission: unmatched phone returns 422 JSON error
-    assert_no_difference "Visit.count" do
-      post kiosk_check_ins_path(format: :json), params: { scan: { phone: "760-555-9999", location: "elementary", visitor_type: "guardian" } }
-    end
-    assert_response :unprocessable_entity
-    assert_includes response.parsed_body["error"], "driver's license"
-
-    # JSON modal submission: matching phone returns 200 with redirect_url
+    # Matching phone number signs returning visitor in
     assert_difference "Visit.count", 1 do
-      post kiosk_check_ins_path(format: :json), params: { scan: { phone: "760-555-0177", location: "secondary", visitor_type: "guardian" } }
+      post kiosk_phone_check_ins_path, params: { phone_check_in: { phone: "760-555-0177", location: "secondary", visitor_type: "guardian" } }
     end
-    assert_response :success
     visit = Visit.last
-    assert_equal kiosk_visit_path(visit), response.parsed_body["redirect_url"]
+    assert_redirected_to kiosk_visit_path(visit)
     assert_equal returning.id, visit.visitor_id
     assert_equal "secondary", visit.location
   end
