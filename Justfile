@@ -13,7 +13,7 @@ setup:
 
 # Start local PostgreSQL via Docker
 db-up:
-    docker compose up -d
+    docker compose up -d --wait
 
 # Stop local PostgreSQL
 db-down:
@@ -62,6 +62,9 @@ lint:
 # Run Solid Queue worker locally (for testing recurring jobs)
 jobs:
     mise exec -- bin/jobs
+
+audit:
+    mise exec -- bin/bundler-audit --update
 
 # Update zxing-wasm JS imports and matching local .wasm binary (pass a version like 3.2.0 or "latest")
 update-zxing VERSION="latest":
