@@ -30,6 +30,14 @@ Visit `http://localhost:3000`. In development, quick sign-in buttons are provide
 
 Copy `.env.example` to `.env` and fill in any live provider keys (`GOOGLE_CLIENT_ID`, `OFFENDERS_IO_API_KEY`, `GEMINI_API_KEY`/`OPENAI_API_KEY`, `TWILIO_*`, `PRINTNODE_*`, `DATABASE_URL`). All external adapters default to safe local `:mock` / `:browser` modes when keys are unset.
 
+### Back ID barcode scanning
+
+The kiosk and admin ID scanner read PDF417 locally using ZXing WASM. The scanner requests 720p at 30 fps and reads each new frame when the decoder is free. It uses the visible guide with a 25% margin on each side and checks the full frame every fifth attempt. Every attempt uses `tryHarder`. Light, motion and contrast checks provide hints independently of decoding. A successful scan submits immediately and keeps the camera live during lookup so a first visit can reuse it for front capture.
+
+On iPhone, the scanner requests the physical rear Ultra Wide camera by exact device ID when Safari lists it with a recognizable English label. This lens supports macro focus on compatible models. Camera selection finishes before the preview starts. If Safari hides the lens, rejects the selection or playback stalls, the scanner can use the default rear camera. Check the camera label and selection in admin scan telemetry. Device IDs stay in the browser.
+
+Use the admin ID scanner to test the device and scan telemetry to compare camera startup, reader startup, time from the first barcode-like pattern to a successful read, and the winning crop. A blank pattern time means the local check never recognized a pattern. Refresh the bundled reader, license and WASM together with `just update-zxing 3.1.8` or specify a newer version, then run `node --test test/javascript/*.test.mjs`.
+
 ### Front ID auto-capture
 
 The sign-in page reads the back barcode locally. Returning visitors go straight to their visit. For a first visit, the scanner switches to the front of the ID on the same page. Capturing or skipping the photo reveals the prefilled registration form. Retaking the photo keeps the visitor’s edits.

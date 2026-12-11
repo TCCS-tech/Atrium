@@ -795,7 +795,7 @@ body {
 
 .kiosk-scan-card .kiosk-barcode-guide {
   z-index: 2;
-  transition: opacity 0.2s ease;
+  transition: opacity 0.2s ease, border-color 100ms ease;
 }
 
 .kiosk-scanner-idle {
@@ -1888,6 +1888,23 @@ body {
   align-items: flex-end;
   justify-content: center;
   padding-bottom: 0.35rem;
+}
+
+.kiosk-barcode-guide:is([data-state="small"], [data-state="moving"], [data-state="dark"]) {
+  border-color: #ffc34d;
+}
+
+.kiosk-barcode-guide:is([data-state="focus"], [data-state="reading"]) {
+  border-color: #54c4ff;
+}
+
+.kiosk-barcode-guide[data-state="success"] {
+  border-color: #42ec96;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.48), inset 0 0 1.5rem rgba(66, 236, 150, 0.35);
+}
+
+.kiosk-barcode-guide[data-state="success"]::after {
+  content: "BARCODE SCANNED";
 }
 
 .kiosk-barcode-guide::after {

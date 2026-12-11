@@ -70,22 +70,19 @@ jobs:
 audit:
     mise exec -- bin/bundler-audit --update
 
-# Update zxing-wasm JS imports and matching local .wasm binary (pass a version like 3.2.0 or "latest")
+# Vendor the reader and its matching WASM from the same npm release.
 update-zxing VERSION="latest":
     #!/usr/bin/env bash
     set -euo pipefail
-    VERSION="{{VERSION}}"
-    if [ "$VERSION" = "latest" ]; then
-      VERSION=$(curl -fsSL "https://cdn.jsdelivr.net/npm/zxing-wasm/package.json" | sed -n 's/.*"version":[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
-      echo "Resolved latest zxing-wasm version: $VERSION"
-    fi
-    echo "Downloading zxing_reader.wasm ($VERSION)..."
-    mkdir -p public/wasm
-    TMP_WASM=$(mktemp)
-    trap 'rm -f "$TMP_WASM"' EXIT
-    curl -fsSL "https://cdn.jsdelivr.net/npm/zxing-wasm@${VERSION}/dist/reader/zxing_reader.wasm" -o "$TMP_WASM"
-    mv "$TMP_WASM" public/wasm/zxing_reader.wasm
-    sed -i '' -E "s|zxing-wasm@[0-9]+\.[0-9]+\.[0-9]+|zxing-wasm@${VERSION}|g" \
-      public/workers/barcode_worker.js \
-      app/javascript/controllers/barcode_scanner_controller.js
-    echo "Updated zxing-wasm to ${VERSION} ($(ls -lh public/wasm/zxing_reader.wasm | awk '{print $5}'))"
+    work=$(mktemp -d)
+    trap 'rm -rf "$work"' EXIT
+    archive=$(npm pack --loglevel=error --ignore-scripts --pack-destination "$work" "zxing-wasm@{{VERSION}}")
+    tar -xzf "$work/$archive" -C "$work" package/dist/es/reader/index.js package/dist/es/share.js package/dist/reader/zxing_reader.wasm package/LICENSE package/package.json
+    version=$(node -p "require('$work/package/package.json').version")
+    dest="public/wasm/$version"
+    mkdir -p "$dest/reader"
+    cp "$work/package/dist/es/reader/index.js" "$dest/reader/"
+    cp "$work/package/dist/es/share.js" "$dest/"
+    cp "$work/package/dist/reader/zxing_reader.wasm" "$work/package/LICENSE" public/wasm/
+    RELEASE="$version" ruby -pi -e 'sub(/ZXING_VERSION = "[^"]+"/, %Q{ZXING_VERSION = "#{ENV.fetch("RELEASE")}"})' app/javascript/barcode_decoder.js
+    echo "Updated local reader from $archive"

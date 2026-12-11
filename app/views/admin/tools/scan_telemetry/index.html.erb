@@ -80,7 +80,7 @@
             <th>Camera / Res</th>
             <th>Acquire Time</th>
             <th>Frames / Decode</th>
-            <th>Sharpness</th>
+            <th>Edge contrast</th>
             <th>Location</th>
             <th class="pe-4">Debug Info</th>
           </tr>
@@ -108,7 +108,11 @@
               <td>
                 <div><%= ev.camera_label.presence || "—" %></div>
                 <div class="text-muted" style="font-size: 0.72rem;">
+                  <% if ev.metadata["camera_selection"].present? %>
+                    <div><%= ev.metadata["camera_selection"].humanize %></div>
+                  <% end %>
                   <%= [ ev.video_resolution, ev.decoder_mode ].compact_blank.join(" · ") %>
+                  <div><%= [ ev.metadata["strategy"], ev.metadata["crop_size"] ].compact_blank.join(" · ") %></div>
                 </div>
               </td>
               <td class="fw-semibold text-nowrap">
@@ -116,9 +120,18 @@
                 <% if ev.camera_ready_ms %>
                   <div class="text-muted fw-normal" style="font-size: 0.72rem;">cam: <%= ev.camera_ready_ms %> ms</div>
                 <% end %>
+                <% if ev.wasm_load_ms %>
+                  <div class="text-muted fw-normal small">WASM <%= ev.wasm_load_ms %> ms</div>
+                <% end %>
+                <% if ev.metadata["pattern_to_decode_ms"] %>
+                  <div class="text-muted fw-normal small">From pattern <%= ev.metadata["pattern_to_decode_ms"] %> ms</div>
+                <% end %>
               </td>
               <td class="text-nowrap">
                 <%= ev.frames_tried || 0 %> frames
+                <% if ev.metadata["decode_fps"] %>
+                  <div class="text-muted small"><%= ev.metadata["decode_fps"] %> reads/s</div>
+                <% end %>
                 <% if ev.avg_decode_ms %>
                   <div class="text-muted" style="font-size: 0.72rem;">avg <%= ev.avg_decode_ms %> ms</div>
                 <% end %>

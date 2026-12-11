@@ -102,3 +102,24 @@ export function evaluationDue(elapsed, sceneDiff, idle) {
     ? sceneDiff >= 6 || elapsed >= IDLE_RECHECK_MS
     : sceneDiff >= 2.5 || elapsed >= RECHECK_MS
 }
+
+// Translate a centered object-fit: cover preview into native camera pixels.
+// Pass the margin as a fraction of the guide on each side.
+export function guideCropRect(video, guide, padding) {
+  const { videoWidth: vw, videoHeight: vh } = video
+  const view = video.getBoundingClientRect()
+  const box = guide.getBoundingClientRect()
+  if (!vw || !vh || !view.width || !view.height || !box.width || !box.height) return null
+
+  const scale = Math.max(view.width / vw, view.height / vh)
+  const offsetX = (vw * scale - view.width) / 2
+  const offsetY = (vh * scale - view.height) / 2
+  const left = box.left - view.left + offsetX
+  const top = box.top - view.top + offsetY
+  const sx = Math.max(0, Math.round((left - box.width * padding) / scale))
+  const sy = Math.max(0, Math.round((top - box.height * padding) / scale))
+  const right = Math.min(vw, Math.round((left + box.width * (1 + padding)) / scale))
+  const bottom = Math.min(vh, Math.round((top + box.height * (1 + padding)) / scale))
+  if (right <= sx || bottom <= sy) return null
+  return { sx, sy, sw: right - sx, sh: bottom - sy }
+}

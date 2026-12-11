@@ -1,5 +1,5 @@
 import { Controller } from "@hotwired/stimulus"
-import { analyzeFrame, evaluationDue, FRAME_HEIGHT, FRAME_WIDTH, meanAbsDiff } from "license_frame"
+import { analyzeFrame, evaluationDue, FRAME_HEIGHT, FRAME_WIDTH, guideCropRect, meanAbsDiff } from "license_frame"
 
 const POLL_INTERVAL_MS = 200
 const CAMERA_WARMUP_MS = 500
@@ -457,7 +457,7 @@ export default class extends Controller {
   currentCrop() {
     const video = this.videoTarget
     if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) return null
-    return this.guideCropRect(video, video.videoWidth, video.videoHeight)
+    return guideCropRect(video, this.guideTarget, GUIDE_CROP_PAD_RATIO)
   }
 
   drawCandidate(canvas, crop) {
@@ -525,32 +525,5 @@ export default class extends Controller {
       URL.revokeObjectURL(this.previewObjectUrl)
       this.previewObjectUrl = null
     }
-  }
-
-  // Maps the on-screen dotted guide rectangle back into native video pixel coordinates,
-  // accounting for the video element's CSS object-fit: cover scaling and centering.
-  guideCropRect(video, vw, vh) {
-    const videoRect = video.getBoundingClientRect()
-    const guideRect = this.guideTarget.getBoundingClientRect()
-    if (!videoRect.width || !videoRect.height || !guideRect.width || !guideRect.height) return null
-
-    const scale = Math.max(videoRect.width / vw, videoRect.height / vh)
-    const offsetX = (vw * scale - videoRect.width) / 2
-    const offsetY = (vh * scale - videoRect.height) / 2
-
-    const padX = guideRect.width * GUIDE_CROP_PAD_RATIO
-    const padY = guideRect.height * GUIDE_CROP_PAD_RATIO
-
-    const rawSx = (guideRect.left - padX - videoRect.left + offsetX) / scale
-    const rawSy = (guideRect.top - padY - videoRect.top + offsetY) / scale
-    const rawSw = (guideRect.width + padX * 2) / scale
-    const rawSh = (guideRect.height + padY * 2) / scale
-
-    const sx = Math.max(0, Math.min(vw - 1, Math.round(rawSx)))
-    const sy = Math.max(0, Math.min(vh - 1, Math.round(rawSy)))
-    const sw = Math.max(1, Math.min(vw - sx, Math.round(rawSx + rawSw) - sx))
-    const sh = Math.max(1, Math.min(vh - sy, Math.round(rawSy + rawSh) - sy))
-
-    return { sx, sy, sw, sh }
   }
 }

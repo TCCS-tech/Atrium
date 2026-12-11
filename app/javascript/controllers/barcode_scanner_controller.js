@@ -1,11 +1,37 @@
 import { Controller } from "@hotwired/stimulus"
+import { BarcodeDecoder, loadLocalReader } from "barcode_decoder"
+import { analyzeBarcode, COACHING, decodeStrategy, drawCrop, parseAamva, PROBE_HEIGHT, PROBE_WIDTH, thorough } from "barcode_scan"
+import { guideCropRect } from "license_frame"
 
-// Scans PDF417 barcodes on the back of US driver's licenses (AAMVA standard).
-// Uses ZXing-C++ WebAssembly via the `barcode-detector` ESM ponyfill (no build step)
-// for fast, reliable PDF417 decoding on iOS Safari, iPadOS, Android, and desktop.
+const PLAYBACK_TIMEOUT_MS = 4000
+const SCAN_VIDEO = {
+  width: { ideal: 1280 },
+  height: { ideal: 720 },
+  frameRate: { ideal: 30, max: 30 }
+}
+
+// Safari may hide labels until the first camera grant. Never guess by list
+// position: a front camera or a virtual multi-lens camera can also be wide.
+async function rearUltraWide() {
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices()
+    return devices.find(device => device.kind === "videoinput" && device.deviceId &&
+      /^(back|rear) ultra[ -]?wide( angle)? camera$/i.test((device.label || "").trim()))
+  } catch {
+    return null
+  }
+}
+
+function matchesLens(stream, lens) {
+  const track = stream.getVideoTracks()[0]
+  const id = track.getSettings?.().deviceId
+  return id ? id === lens.deviceId : track.label === lens.label
+}
+
+// Decode PDF417 locally. The visitor lookup owns the decision to switch to front capture.
 export default class extends Controller {
   static targets = [
-    "video", "status", "form", "photoInput",
+    "video", "guide", "status", "form", "photoInput",
     "firstname", "lastname", "dob", "licenseNumber", "licenseState", "rawPayload",
     "startButton", "stopButton",
     "inspectResult", "inspectFields", "inspectRaw", "diagnostics"
@@ -20,11 +46,6 @@ export default class extends Controller {
     this.lookingUp = false
     this.scanning = false
     this.stream = null
-    this.scanTimer = null
-    this.detectorPromise = null
-    this.worker = null
-    this.workerFailed = false
-    this.pendingWorkerResolve = null
     this.frameCount = 0
 
     this.boundStop = () => this.stop()
@@ -51,242 +72,167 @@ export default class extends Controller {
       }
     }
     this.stop()
-    if (this.worker) {
-      this.worker.terminate()
-      this.worker = null
-    }
   }
 
-  async start() {
+  resetMetrics() {
+    this.scanStartedAt = performance.now()
+    this.decodeLoopStartedAt = null
+    this.frameCount = this.totalDecodeMs = 0
+    this.telemetryReported = false
+    this.cameraMeta = {}
+    this.cameraReadyMs = this.wasmLoadMs = this.firstPatternAt = null
+    this.lastVideoSize = this.lastSharpness = this.lastTransferLabel = this.lastStrategy = this.lastCrop = null
+  }
+
+  async start(recovering = false) {
     if (this.scanning || this.lookingUp) return
     this.scanning = true
+    this.photoSession = null
+    this.recovering = recovering === true
     const session = this.cameraSession = Symbol()
-    this.frameCount = 0
-    this.updateStatus("Starting camera...", "info")
+    this.resetMetrics()
+    this.hint = null
+    this.updateStatus(this.recovering ? "Restarting camera…" : "Starting camera…", "info")
     this.toggleButtons(true)
+    this.setGuide("idle")
 
+    const decoder = this.decoder = new BarcodeDecoder()
     try {
-      this.scanStartedAt = performance.now()
-      this.totalDecodeMs = 0
-      this.wasmLoadMs = null
-      this.cameraReadyMs = null
-      this.cameraMeta = {}
-
-      this.initWorker()
-      const wasmStart = performance.now()
-      const readerPromise = this.worker
-        ? Promise.resolve(null).then(() => { this.wasmLoadMs = 0; return null })
-        : this.getReader().then((fn) => {
-            this.wasmLoadMs = Math.round(performance.now() - wasmStart)
-            return fn
-          })
-
-      await this.startCameraStream(session)
+      await Promise.all([
+        decoder.start(),
+        this.startCameraStream(session)
+      ])
       if (session !== this.cameraSession) return
-      this.cameraReadyMs = Math.round(performance.now() - this.scanStartedAt)
-
-      this.updateStatus("Camera active — initializing barcode decoder...", "info")
-      this.renderDiagnostics({ phase: "initializing" })
-
-      const readBarcodes = await readerPromise
-      if (session !== this.cameraSession) return
-
+      this.wasmLoadMs = decoder.loadMs
       this.decodeLoopStartedAt = performance.now()
-      this.telemetryReported = false
-      this.lastVideoSize = null
-      this.lastSharpness = null
-      this.lastTransferLabel = null
-      this.startCanvasScanLoop(readBarcodes)
+      this.startCanvasScanLoop(session)
     } catch (err) {
       if (session !== this.cameraSession) return
-      console.error("[BarcodeScanner]", err)
-      this.reportTelemetry("error", {
-        source: "live_camera",
-        error_message: `${err.name || "Error"}: ${err.message || err}`
-      })
-      this.updateStatus(`Scanner error: ${err.message || err.name}. Try "Scan from Photo" or sign in by phone.`, "warning")
+      if (err.name === "TimeoutError") return this.recoverCamera(session)
+      this.reportTelemetry("error", { error_message: err.name })
       this.stop()
+      this.updateStatus("Scanner unavailable. Try Scan from Photo or sign in by phone.", "warning")
     }
   }
 
-  initWorker() {
-    if (this.worker || this.workerFailed) return
-    try {
-      this.worker = new Worker("/workers/barcode_worker.js", { type: "module" })
-      this.worker.onmessage = (event) => {
-        if (this.pendingWorkerResolve) {
-          const resolve = this.pendingWorkerResolve
-          this.pendingWorkerResolve = null
-          resolve(event.data)
-        }
-      }
-      this.worker.onerror = (err) => {
-        console.warn("[BarcodeScanner] Worker error, falling back to main thread:", err.message)
-        this.workerFailed = true
-        if (this.worker) {
-          this.worker.terminate()
-          this.worker = null
-        }
-        if (this.pendingWorkerResolve) {
-          const resolve = this.pendingWorkerResolve
-          this.pendingWorkerResolve = null
-          resolve({ error: "worker_fallback" })
-        }
-      }
-    } catch (_) {
-      this.workerFailed = true
-      this.worker = null
-    }
-  }
-
-  async sendFrameToWorker(video, roiMode, options, canvas, ctx) {
-    const grabStart = performance.now()
-    const { imageData, canvasSize, videoSize } = this.grabCanvasImageData(video, roiMode, canvas, ctx)
-    const grabMs = Math.round(performance.now() - grabStart)
-
-    return new Promise((resolve) => {
-      this.pendingWorkerResolve = (data) => resolve({ ...data, grabMs, canvasSize, videoSize, transferType: "ArrayBuffer" })
-      const buffer = imageData.data.buffer
-      this.worker.postMessage(
-        { id: this.frameCount, buffer, width: imageData.width, height: imageData.height, options, wantDiagnostics: true },
-        [buffer]
-      )
-    })
-  }
-
-  grabCanvasImageData(video, roiMode, canvas, ctx) {
-    const vw = video.videoWidth
-    const vh = video.videoHeight
-
-    let sx = 0, sy = 0, sw = vw, sh = vh
-    if (roiMode === "ROI-FAST") {
-      // Matches the larger .kiosk-barcode-guide window (~64% of frame pixels)
-      sx = Math.round(vw * 0.03)
-      sy = Math.round(vh * 0.16)
-      sw = Math.round(vw * 0.94)
-      sh = Math.round(vh * 0.68)
-    }
-
-    const scale = Math.min(1, 1280 / Math.max(sw, sh))
-    canvas.width = Math.max(1, Math.round(sw * scale))
-    canvas.height = Math.max(1, Math.round(sh * scale))
-    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height)
-
-    return {
-      imageData: ctx.getImageData(0, 0, canvas.width, canvas.height),
-      canvasSize: `${canvas.width}x${canvas.height}`,
-      videoSize: `${vw}x${vh}`
-    }
+  recoverCamera(session) {
+    if (session !== this.cameraSession) return
+    this.reportTelemetry("error", { error_message: "Camera interrupted" })
+    this.stop()
+    if (!this.recovering && !document.hidden) return this.start(true)
+    this.updateStatus("Camera interrupted. Tap Start Scanner to try again.", "warning")
   }
 
   stop({ keepCamera = false } = {}) {
-    this.cameraSession = null
+    this.cameraSession = this.photoSession = null
+    clearInterval(this.watchdog)
+    this.decoder?.close()
+    this.decoder = null
+    this.cameraEvents?.abort()
     if (this.startFrame) cancelAnimationFrame(this.startFrame)
     if (this.scanning && !this.telemetryReported && this.frameCount > 0) {
       this.reportTelemetry("abandoned", { source: "live_camera" })
     }
     this.scanning = false
-    this.inFlight = false
     this.toggleButtons(false)
-
-    if (this.scanTimer) {
-      clearTimeout(this.scanTimer)
-      this.scanTimer = null
-    }
-
-    if (this.videoFrameHandle && this.hasVideoTarget && typeof this.videoTarget.cancelVideoFrameCallback === "function") {
-      try { this.videoTarget.cancelVideoFrameCallback(this.videoFrameHandle) } catch (_) {}
-      this.videoFrameHandle = null
-    }
-
-    if (this.rafHandle) {
-      cancelAnimationFrame(this.rafHandle)
-      this.rafHandle = null
-    }
-
+    if (this.hasVideoTarget && this.videoFrameHandle != null) this.videoTarget.cancelVideoFrameCallback?.(this.videoFrameHandle)
+    if (this.rafHandle) cancelAnimationFrame(this.rafHandle)
+    this.videoFrameHandle = this.rafHandle = this.startFrame = null
     if (keepCamera) return
-    if (this.stream) {
-      this.stream.getTracks().forEach((track) => track.stop())
-      this.stream = null
-    }
-
+    this.stream?.getTracks().forEach(track => track.stop())
+    this.stream = null
     if (this.hasVideoTarget) {
       this.videoTarget.pause()
       this.videoTarget.srcObject = null
     }
   }
 
-  // Fallback: decode PDF417 from a high-resolution still photo taken with native iOS/Android camera
   async scanPhoto(event) {
     const file = event.target.files?.[0]
     if (!file || this.lookingUp) return
-
     this.stop()
-    this.updateStatus("Analyzing ID barcode photo...", "info")
-    const photoStart = performance.now()
-
+    this.resetMetrics()
+    this.setGuide("idle")
+    const session = this.photoSession = Symbol()
+    this.updateStatus("Reading barcode photo…", "info")
+    const start = performance.now()
+    const metadata = { file_size: file.size, file_type: file.type }
     try {
-      const readBarcodes = await this.getReader()
-      const results = await readBarcodes(file, {
-        formats: ["PDF417"],
-        textMode: "Plain",
-        tryHarder: true,
-        tryRotate: true,
-        maxNumberOfSymbols: 1
-      })
-
-      const durationMs = Math.round(performance.now() - photoStart)
-      const match = results.find((r) => r.text)
-      if (match) {
-        this.reportTelemetry("photo_success", {
-          source: "photo_upload",
-          duration_ms: durationMs,
-          decoder_mode: "photo/main",
-          metadata: { file_size: file.size, file_type: file.type }
-        })
-        this.handleBarcode(match.text, { skipTelemetry: true })
-      } else {
-        this.reportTelemetry("photo_no_barcode", {
-          source: "photo_upload",
-          duration_ms: durationMs,
-          decoder_mode: "photo/main",
-          metadata: { file_size: file.size, file_type: file.type }
-        })
-        this.updateStatus("No barcode found in photo. Ensure the entire back barcode is sharp and well-lit, or sign in by phone.", "warning")
+      const read = await loadLocalReader()
+      if (session !== this.photoSession) return
+      const results = await read(file, thorough)
+      if (session !== this.photoSession) return
+      const match = results.find(result => result.text)
+      const result = {
+        source: "photo_upload", duration_ms: Math.round(performance.now() - start),
+        decoder_mode: "photo/main", metadata
+      }
+      if (match) this.handleBarcode(match.text, { photo: result })
+      else {
+        this.reportTelemetry("photo_no_barcode", result)
+        this.updateStatus("No barcode found. Keep the entire back barcode sharp and well-lit.", "warning")
       }
     } catch (err) {
-      console.error("[BarcodeScanner:scanPhoto]", err)
-      this.reportTelemetry("error", {
-        source: "photo_upload",
-        duration_ms: Math.round(performance.now() - photoStart),
-        error_message: `${err.name || "Error"}: ${err.message || err}`
-      })
-      this.updateStatus(`Could not read barcode photo (${err.message || err.name}). Please try again or sign in by phone.`, "warning")
+      if (session !== this.photoSession) return
+      this.reportTelemetry("error", { source: "photo_upload", error_message: err.name })
+      this.updateStatus("Couldn’t read the photo. Try again or sign in by phone.", "warning")
     } finally {
       event.target.value = ""
     }
   }
 
-  async getReader() {
-    if (!this.detectorPromise) {
-      this.detectorPromise = (async () => {
-        // Import pinned ZXing-C++ WebAssembly reader and serve the .wasm binary same-origin
-        // from /wasm/zxing_reader.wasm (prevents CORS/fetch failures on older iPads).
-        const mod = await import("https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.8/dist/es/reader/index.js")
-        if (!mod.readBarcodes) {
-          throw new Error("zxing-wasm reader failed to load")
-        }
-        if (mod.prepareZXingModule) {
-          mod.prepareZXingModule({
-            overrides: {
-              locateFile: (path) => (path.endsWith(".wasm") ? `/wasm/${path}` : path)
-            }
-          })
-        }
-        return mod.readBarcodes
-      })()
+  async requestCamera(session, video) {
+    const stream = await navigator.mediaDevices.getUserMedia({ video, audio: false })
+    if (session !== this.cameraSession) {
+      stream.getTracks().forEach(track => track.stop())
+      return
     }
-    return this.detectorPromise
+    this.stream = stream
+  }
+
+  async openRearCamera(session) {
+    try {
+      return await this.requestCamera(session, { ...SCAN_VIDEO, facingMode: { ideal: "environment" } })
+    } catch (err) {
+      if (session !== this.cameraSession || err.name === "NotAllowedError") throw err
+      return this.requestCamera(session, { facingMode: "environment" })
+    }
+  }
+
+  async openScanCamera(session) {
+    // On supported iPhones the physical Ultra Wide lens provides macro focus.
+    // Keep the default camera on other devices and after a playback failure.
+    if (this.recovering || !/iPhone/i.test(navigator.userAgent) || !navigator.mediaDevices.enumerateDevices) {
+      await this.openRearCamera(session)
+      return "automatic"
+    }
+
+    let lens = await rearUltraWide()
+    if (session !== this.cameraSession) return
+    if (!lens) {
+      // Get permission before probing again. Keep this stream for fallback
+      // and do not display it or start decoding until selection is complete.
+      await this.openRearCamera(session)
+      if (session !== this.cameraSession) return
+      lens = await rearUltraWide()
+      if (session !== this.cameraSession) return
+      if (!lens) return "automatic"
+
+      if (matchesLens(this.stream, lens)) return "ultra_wide"
+      this.stream.getTracks().forEach(track => track.stop())
+      this.stream = null
+    }
+
+    try {
+      const video = { ...SCAN_VIDEO, deviceId: { exact: lens.deviceId } }
+      await this.requestCamera(session, video)
+    } catch (err) {
+      if (session !== this.cameraSession || err.name === "NotAllowedError") throw err
+      await this.openRearCamera(session)
+      return "fallback"
+    }
+    if (session !== this.cameraSession) return
+    return matchesLens(this.stream, lens) ? "ultra_wide" : "unconfirmed"
   }
 
   async startCameraStream(session) {
@@ -299,219 +245,153 @@ export default class extends Controller {
     video.setAttribute("muted", "")
     video.setAttribute("autoplay", "")
 
-    // 720p is the sweet spot for live PDF417 scanning on iPad/iPhone (fast grab + autofocus)
-    let stream
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { ideal: "environment" },
-          width: { ideal: 1280 },
-          height: { ideal: 720 }
-        },
-        audio: false
-      })
-    } catch (err) {
-      if (session !== this.cameraSession || err.name === "NotAllowedError") throw err
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
-        audio: false
-      })
-    }
-
-    if (session !== this.cameraSession) {
-      stream.getTracks().forEach(track => track.stop())
-      return
-    }
-    this.stream = stream
-
-    // Request continuous autofocus when supported and record camera diagnostics
-    const track = this.stream.getVideoTracks()[0]
-    if (track?.applyConstraints) {
-      try {
-        await track.applyConstraints({ advanced: [{ focusMode: "continuous" }] })
-      } catch (_) {}
-    }
-
+    const selection = await this.openScanCamera(session)
     if (session !== this.cameraSession) return
-    if (track) {
-      const settings = track.getSettings?.() || {}
-      const caps = track.getCapabilities?.() || {}
-      this.cameraMeta = {
-        label: track.label || "Unknown camera",
-        facingMode: settings.facingMode || "—",
-        fps: settings.frameRate ? Math.round(settings.frameRate) : "—",
-        focusMode: settings.focusMode || (caps.focusMode ? caps.focusMode.join("/") : "n/a"),
-        zoom: settings.zoom || (caps.zoom ? `${caps.zoom.min}–${caps.zoom.max}x` : "n/a")
-      }
+    const stream = this.stream
+    const track = stream.getVideoTracks()[0]
+    this.cameraEvents = new AbortController()
+    track.addEventListener("ended", () => this.recoverCamera(session), { signal: this.cameraEvents.signal })
+    const settings = track.getSettings?.() || {}
+    this.cameraMeta = {
+      selection, label: track.label || "Unknown camera", facingMode: settings.facingMode,
+      fps: settings.frameRate && Math.round(settings.frameRate), focusMode: settings.focusMode
     }
 
-    video.srcObject = this.stream
-
-    await new Promise((resolve) => {
-      if (video.readyState >= 2) {
-        resolve()
-      } else {
-        video.onloadedmetadata = () => resolve()
+    video.srcObject = stream
+    let timer
+    try {
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new DOMException("Camera stalled", "TimeoutError")), PLAYBACK_TIMEOUT_MS)
+      })
+      await Promise.race([video.play(), timeout])
+    } finally {
+      clearTimeout(timer)
+    }
+    if (session !== this.cameraSession) return
+    this.cameraReadyMs = Math.round(performance.now() - this.scanStartedAt)
+    this.updateStatus("Line up the barcode inside the box", "primary")
+    // Autofocus is optional. Never delay the first decode waiting for it.
+    try {
+      if (track.getCapabilities?.().focusMode?.includes("continuous")) {
+        track.applyConstraints({ ...track.getConstraints?.(), advanced: [{ focusMode: "continuous" }] }).catch(() => {})
       }
-    })
-
-    await video.play()
+    } catch {
+      // Some camera drivers reject capability queries during startup.
+    }
   }
 
-  startCanvasScanLoop(mainThreadReader) {
-    const session = this.cameraSession
-    const canvas = document.createElement("canvas")
-    const ctx = canvas.getContext("2d", { willReadFrequently: true })
-    let fallbackReader = mainThreadReader
-    this.inFlight = false
+  startCanvasScanLoop(session) {
+    const video = this.videoTarget
+    const probe = document.createElement("canvas")
+    probe.width = PROBE_WIDTH
+    probe.height = PROBE_HEIGHT
+    const ctx = probe.getContext("2d", { willReadFrequently: true })
+    const canvases = {}
+    let analysis, crop, previousTime, videoWidth, videoHeight
+    let sampleAt = 0, busy = false
+    let lastFrame = performance.now()
 
-    const fastOptions = {
-      formats: ["PDF417"],
-      textMode: "Plain",
-      tryHarder: true,
-      tryRotate: false,
-      tryInvert: false,
-      tryDenoise: false,
-      tryDownscale: true,
-      maxNumberOfSymbols: 1
+    this.watchdog = setInterval(() => {
+      if (document.hidden) lastFrame = performance.now()
+      if (performance.now() - lastFrame >= PLAYBACK_TIMEOUT_MS) this.recoverCamera(session)
+    }, 1000)
+
+    const schedule = () => {
+      if (video.requestVideoFrameCallback) this.videoFrameHandle = video.requestVideoFrameCallback(onFrame)
+      else this.rafHandle = requestAnimationFrame(onFrame)
     }
 
-    const thoroughOptions = {
-      formats: ["PDF417"],
-      textMode: "Plain",
-      tryHarder: true,
-      tryRotate: true,
-      tryInvert: false,
-      tryDenoise: false,
-      tryDownscale: true,
-      maxNumberOfSymbols: 1
-    }
-
-    this.updateStatus("Scanning live — hold barcode horizontally inside the box...", "primary")
-
-    const scheduleNext = () => {
-      if (!this.scanning) return
-      const video = this.videoTarget
-      if (typeof video.requestVideoFrameCallback === "function") {
-        this.videoFrameHandle = video.requestVideoFrameCallback(onFrame)
-      } else {
-        this.rafHandle = requestAnimationFrame(onFrame)
-      }
-    }
-
-    const onFrame = async () => {
+    const onFrame = async now => {
       if (session !== this.cameraSession) return
-      scheduleNext()
-
-      const video = this.videoTarget
-      if (this.inFlight || video.readyState < 2 || video.videoWidth === 0) return
-
-      this.inFlight = true
-      this.frameCount += 1
-
-      // 4 out of 5 frames: fast center-ROI crop (no rotation, no tryHarder)
-      // Every 5th frame: thorough fallback with rotation enabled in case ID is tilted/vertical
-      const isFallback = this.frameCount % 5 === 0
-      const roiMode = isFallback ? "FALLBACK-ROT" : "ROI-FAST"
-      const options = isFallback ? thoroughOptions : fastOptions
-
+      schedule()
+      if (document.hidden || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return
+      if (!video.requestVideoFrameCallback && video.currentTime === previousTime) return
+      previousTime = video.currentTime
+      lastFrame = performance.now()
+      // Decode every fresh frame the reader can handle. Never queue older frames.
+      if (busy) return
+      busy = true
       try {
-        let matchText = null
-        let grabMs = 0
-        let decodeMs = 0
-        let canvasSize = ""
-        let videoSize = `${video.videoWidth}x${video.videoHeight}`
-        let sharpness = null
-        let transferLabel = "main"
+        if (now >= sampleAt || !crop || videoWidth !== video.videoWidth || videoHeight !== video.videoHeight) {
+          sampleAt = now + 75
+          videoWidth = video.videoWidth
+          videoHeight = video.videoHeight
+          crop = guideCropRect(video, this.guideTarget, 0.25)
+          if (!crop) return
 
-        if (this.worker) {
-          const res = await this.sendFrameToWorker(video, roiMode, options, canvas, ctx)
-          if (res.error === "worker_fallback") {
-            fallbackReader = fallbackReader || await this.getReader()
-          } else if (res.error) {
-            throw new Error(res.error)
-          } else {
-            matchText = res.text
-            grabMs = res.grabMs || 0
-            decodeMs = res.decodeMs || 0
-            canvasSize = res.canvasSize || ""
-            videoSize = res.videoSize || videoSize
-            sharpness = res.sharpness
-            transferLabel = `worker/${res.transferType}`
+          // Keep the original probe area so hints and first-pattern timings stay comparable.
+          const guide = guideCropRect(video, this.guideTarget, 0.10)
+          if (guide) {
+            ctx.drawImage(video, guide.sx, guide.sy, guide.sw, guide.sh, 0, 0, probe.width, probe.height)
+            const pixels = ctx.getImageData(0, 0, probe.width, probe.height).data
+            analysis = analyzeBarcode(pixels, analysis?.sample)
+            if (analysis.pattern) this.firstPatternAt ??= performance.now()
+            this.coach(analysis.hint, now)
           }
         }
 
-        if (!this.worker) {
-          fallbackReader = fallbackReader || await this.getReader()
-          const grabStart = performance.now()
-          const grabbed = this.grabCanvasImageData(video, roiMode, canvas, ctx)
-          grabMs = Math.round(performance.now() - grabStart)
-          canvasSize = grabbed.canvasSize
-          videoSize = grabbed.videoSize
-          sharpness = this.estimateSharpness(grabbed.imageData)
+        const strategy = decodeStrategy(++this.frameCount)
+        const region = strategy.name === "full"
+          ? { sx: 0, sy: 0, sw: video.videoWidth, sh: video.videoHeight }
+          : crop
+        const canvas = canvases[strategy.name] ||= document.createElement("canvas")
+        const grabStart = performance.now()
+        const image = drawCrop(canvas, video, region, 1280)
+        const captureMs = Math.round(performance.now() - grabStart)
+        const result = await this.decoder.decode(image, strategy.options)
+        if (session !== this.cameraSession || !result) return
 
-          const decodeStart = performance.now()
-          const results = await fallbackReader(grabbed.imageData, options)
-          decodeMs = Math.round(performance.now() - decodeStart)
-          const match = results.find((r) => r.text)
-          matchText = match ? match.text : null
-        }
-
-        if (session !== this.cameraSession) return
-        this.totalDecodeMs += decodeMs
-        this.lastVideoSize = videoSize
-        this.lastSharpness = sharpness
-        this.lastTransferLabel = transferLabel
-
+        this.totalDecodeMs += result.decodeMs
+        this.lastVideoSize = `${video.videoWidth}x${video.videoHeight}`
+        this.lastSharpness = analysis?.sharpness
+        this.lastTransferLabel = this.decoder.worker ? "worker/ArrayBuffer" : "main"
+        this.lastStrategy = strategy.name
+        this.lastCrop = `${region.sw}x${region.sh}`
         this.renderDiagnostics({
-          phase: matchText ? "acquired" : "scanning",
-          videoSize,
-          canvasSize,
-          mode: `${roiMode} (${transferLabel})`,
-          captureMs: grabMs,
-          decodeMs,
+          phase: result.text ? "acquired" : "scanning",
+          videoSize: this.lastVideoSize, canvasSize: `${canvas.width}x${canvas.height}`,
+          mode: `${strategy.name} (${this.lastTransferLabel})`,
+          captureMs, decodeMs: Math.round(result.decodeMs),
           avgDecodeMs: Math.round(this.totalDecodeMs / this.frameCount),
-          sharpness,
-          elapsedMs: Math.round(performance.now() - this.decodeLoopStartedAt)
+          sharpness: this.lastSharpness, elapsedMs: Math.round(performance.now() - this.decodeLoopStartedAt)
         })
-
-        if (matchText) {
-          this.handleBarcode(matchText)
-          return
-        }
+        if (result.text) this.handleBarcode(result.text)
       } catch (err) {
         if (session !== this.cameraSession) return
-        console.error("[BarcodeScanner:detect]", err)
-        this.reportTelemetry("error", {
-          source: "live_camera",
-          error_message: `${err.name || "Error"}: ${err.message || err}`
-        })
-        this.updateStatus(`Decoder error: ${err.message || err.name}`, "danger")
+        this.reportTelemetry("error", { error_message: err.name })
         this.stop()
-        return
+        this.updateStatus("Scanner interrupted. Try again or use Scan from Photo.", "warning")
       } finally {
-        if (session === this.cameraSession) this.inFlight = false
+        busy = false
       }
     }
-
-    scheduleNext()
+    schedule()
   }
 
-  handleBarcode(rawText, { skipTelemetry = false } = {}) {
+  coach(hint, now) {
+    if (hint === this.hint || (this.hint && now - this.hintAt < 450)) return
+    this.hint = hint
+    this.hintAt = now
+    this.setGuide(hint)
+    this.updateStatus(...COACHING[hint])
+  }
+
+  setGuide(state) {
+    if (this.hasGuideTarget) this.guideTarget.dataset.state = state
+  }
+
+  handleBarcode(rawText, { photo } = {}) {
     if (this.lookingUp) return
-    const parsed = this.parseAamva(rawText)
-    if (!skipTelemetry) {
-      this.reportTelemetry("success", {
-        source: "live_camera",
-        metadata: {
-          parsed_ok: Boolean(parsed.firstname || parsed.lastname || parsed.licenseNumber),
-          state: parsed.licenseState || null
-        }
-      })
-    }
-    const valid = Boolean(parsed.firstname || parsed.lastname || parsed.licenseNumber)
+    const parsed = parseAamva(rawText)
+    const valid = Boolean(parsed.licenseNumber || (parsed.firstname && parsed.lastname))
+    this.reportTelemetry(valid ? (photo ? "photo_success" : "success") : "error", {
+      ...photo,
+      error_message: valid ? null : "Missing ID fields",
+      metadata: { ...photo?.metadata, parsed_ok: valid }
+    })
     // Stop decoding now. Keep the camera live until the server chooses the next step.
     this.stop({ keepCamera: valid && !this.inspectModeValue && this.stream?.active })
+    if (valid) this.setGuide("success")
 
     if (this.inspectModeValue) {
       this.renderInspection(parsed, rawText)
@@ -541,6 +421,7 @@ export default class extends Controller {
     if (event.detail.success) return
     this.lookingUp = false
     this.stop()
+    this.setGuide("idle")
     this.updateStatus("Couldn’t check your registration. Please scan again.", "warning")
   }
 
@@ -583,95 +464,15 @@ export default class extends Controller {
     }
   }
 
-  parseAamva(raw) {
-    // Split on raw CR/LF/RS/GS/FS as well as ZXing HRI angle-bracket control tokens (<LF>, <CR>, <RS>, etc.)
-    const normalized = raw.replace(/<(?:LF|CR|RS|GS|FS|US)>/gi, "\n")
-    const lines = normalized.split(/[\r\n\x1e\x1d\x1c]+/)
-    const fields = {}
-
-    for (const line of lines) {
-      const cleaned = line.trim()
-      if (cleaned.length < 4) continue
-
-      // Handle subfile prefix on first field (e.g. "DLDAQD1234567" or "ANSI ...DLDAQ...")
-      const dlPrefixIdx = cleaned.search(/(?:DL|ID)D[A-Z]{2}/)
-      if (dlPrefixIdx !== -1) {
-        const sub = cleaned.slice(dlPrefixIdx + 2)
-        const code = sub.slice(0, 3)
-        const val = sub.slice(3).trim()
-        if (val) fields[code] = val
-        continue
-      }
-
-      const match = cleaned.match(/^(D[A-Z]{2})(.*)$/)
-      if (match) {
-        fields[match[1]] = match[2].trim()
-      }
-    }
-
-    // DAC = First Name, DCT = Given Names, DCS = Family Name, DAA = Full Name (older format)
-    let firstname = fields["DAC"] || fields["DCT"] || ""
-    let lastname = fields["DCS"] || ""
-
-    if ((!firstname || !lastname) && fields["DAA"]) {
-      const parts = fields["DAA"].split(",")
-      lastname = lastname || (parts[0] || "").trim()
-      firstname = firstname || (parts[1] || "").trim()
-    }
-
-    // Format DOB (MMDDYYYY or YYYYMMDD -> YYYY-MM-DD)
-    let dob = ""
-    const rawDob = (fields["DBB"] || "").replace(/\D/g, "")
-    if (rawDob.length === 8) {
-      if (rawDob.startsWith("19") || rawDob.startsWith("20")) {
-        dob = `${rawDob.slice(0, 4)}-${rawDob.slice(4, 6)}-${rawDob.slice(6, 8)}`
-      } else {
-        dob = `${rawDob.slice(4, 8)}-${rawDob.slice(0, 2)}-${rawDob.slice(2, 4)}`
-      }
-    }
-
-    return {
-      firstname: this.titleCase(firstname.split(/[\s,]+/)[0] || ""),
-      lastname: this.titleCase(lastname),
-      dob,
-      licenseNumber: fields["DAQ"] || "",
-      licenseState: (fields["DAJ"] || "").toUpperCase().slice(0, 2),
-      allFields: fields
-    }
-  }
-
-  // Fast horizontal edge contrast metric across center rows (higher = sharper barcode bars)
-  estimateSharpness(imageData) {
-    const { data, width, height } = imageData
-    const startY = Math.floor(height * 0.35)
-    const endY = Math.floor(height * 0.65)
-    let sum = 0
-    let count = 0
-
-    for (let y = startY; y < endY; y += 8) {
-      const rowOffset = y * width * 4
-      for (let x = 2; x < width - 2; x += 4) {
-        const idx = rowOffset + x * 4
-        const prevIdx = idx - 4
-        const luma = data[idx] * 0.3 + data[idx + 1] * 0.59 + data[idx + 2] * 0.11
-        const prev = data[prevIdx] * 0.3 + data[prevIdx + 1] * 0.59 + data[prevIdx + 2] * 0.11
-        sum += Math.abs(luma - prev)
-        count += 1
-      }
-    }
-
-    return count > 0 ? Math.round((sum / count) * 10) / 10 : 0
-  }
-
   renderDiagnostics(info) {
     if (!this.hasDiagnosticsTarget) return
 
     const lines = [
       `Status: ${info.phase} | Frames tried: ${this.frameCount} | Elapsed: ${info.elapsedMs ?? 0} ms`,
-      `Camera: ${this.cameraMeta.label || "—"} (${info.videoSize || "—"} @ ${this.cameraMeta.fps || "—"}fps, focus: ${this.cameraMeta.focusMode || "—"})`,
+      `Camera: ${this.cameraMeta.label || "—"} · ${this.cameraMeta.selection || "—"} (${info.videoSize || "—"} @ ${this.cameraMeta.fps || "—"}fps, focus: ${this.cameraMeta.focusMode || "—"})`,
       `Startup: camera ${this.cameraReadyMs ?? "—"} ms | wasm ${this.wasmLoadMs ?? "loading..."} ms`,
       `Frame: ${info.mode || "—"} ${info.canvasSize || "—"} | grab ${info.captureMs ?? "—"} ms | wasm decode ${info.decodeMs ?? "—"} ms (avg ${info.avgDecodeMs ?? "—"} ms)`,
-      `Focus sharpness score: ${info.sharpness ?? "—"} (tip: >15 is crisp; <8 usually means out of focus)`
+      `Guide edge contrast: ${info.sharpness ?? "—"} | First pattern: ${this.firstPatternAt == null ? "—" : Math.round(this.firstPatternAt - this.scanStartedAt) + " ms"}`
     ]
 
     this.diagnosticsTarget.textContent = lines.join("\n")
@@ -681,7 +482,9 @@ export default class extends Controller {
     this.telemetryReported = true
     try {
       const csrf = document.querySelector("meta[name='csrf-token']")?.content
-      const elapsed = this.scanStartedAt ? Math.round(performance.now() - this.scanStartedAt) : null
+      const now = performance.now()
+      const elapsed = this.scanStartedAt == null ? null : Math.round(now - this.scanStartedAt)
+      const loopMs = this.decodeLoopStartedAt == null ? 0 : now - this.decodeLoopStartedAt
       const avgDecode = this.frameCount > 0 ? Math.round(this.totalDecodeMs / this.frameCount) : null
       const locationInput = document.querySelector("[data-kiosk-location-target='input']")
 
@@ -705,6 +508,14 @@ export default class extends Controller {
           screen: `${window.screen?.width || 0}x${window.screen?.height || 0}`,
           fps: this.cameraMeta?.fps || null,
           focus_mode: this.cameraMeta?.focusMode || null,
+          camera_selection: this.cameraMeta?.selection || null,
+          scan_mode: this.decodeLoopStartedAt == null ? null : "continuous",
+          decode_fps: loopMs > 0 ? Math.round(this.frameCount * 10000 / loopMs) / 10 : null,
+          strategy: this.lastStrategy,
+          crop_size: this.lastCrop,
+          first_pattern_ms: this.firstPatternAt == null ? null : Math.round(this.firstPatternAt - this.scanStartedAt),
+          pattern_to_decode_ms: outcome === "success" && this.firstPatternAt != null
+            ? Math.round(now - this.firstPatternAt) : null,
           ...(extra.metadata || {})
         }
       }
@@ -720,11 +531,6 @@ export default class extends Controller {
         body: JSON.stringify(payload)
       }).catch(() => {})
     } catch (_) {}
-  }
-
-  titleCase(str) {
-    if (!str) return ""
-    return str.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
   }
 
   updateStatus(message, tone = "secondary") {

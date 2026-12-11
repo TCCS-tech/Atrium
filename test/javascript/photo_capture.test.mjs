@@ -3,11 +3,13 @@ import { registerHooks } from "node:module"
 import { test } from "node:test"
 import { analyzeFrame, evaluationDue } from "../../app/javascript/license_frame.js"
 
-// Resolve the two Rails importmap pins in Node, without a JS build or a camera.
+// Resolve the Rails importmap pins in Node, without a JS build or a camera.
 const hooks = registerHooks({
   resolve(name, context, next) {
     if (name === "@hotwired/stimulus") return { shortCircuit: true, url: "data:text/javascript,export class Controller{}" }
-    if (name === "license_frame") return { shortCircuit: true, url: new URL("../../app/javascript/license_frame.js", import.meta.url).href }
+    if (["license_frame", "barcode_scan", "barcode_decoder"].includes(name)) {
+      return { shortCircuit: true, url: new URL(`../../app/javascript/${name}.js`, import.meta.url).href }
+    }
     return next(name, context)
   }
 })
@@ -79,17 +81,32 @@ function canvas() {
   }
 }
 
+function globalsForTest(t) {
+  const original = new Map()
+  function fake(name, value) {
+    original.set(name, Object.getOwnPropertyDescriptor(globalThis, name))
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
+  }
+  t.after(() => {
+    for (const [name, descriptor] of original) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor)
+      else delete globalThis[name]
+    }
+  })
+  return fake
+}
+
 function scanner(t) {
   const c = new PhotoCapture()
   c.initialize()
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] })
   let now = 0
   t.mock.method(performance, "now", () => now)
-  const original = new Map()
-  function fake(name, value) {
-    original.set(name, Object.getOwnPropertyDescriptor(globalThis, name))
-    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true })
-  }
+  t.after(() => {
+    c.stopStream()
+    c.revokePreviewUrl()
+  })
+  const fake = globalsForTest(t)
   fake("document", { hidden: false, createElement: canvas, querySelector: () => null })
   fake("cancelAnimationFrame", () => {})
   fake("requestAnimationFrame", fn => { c.nextFrame = fn; return 1 })
@@ -100,14 +117,6 @@ function scanner(t) {
   })
   fake("fetch", () => assert.fail("Unexpected request"))
   fake("navigator", { mediaDevices: { getUserMedia: () => new Promise(() => {}) } })
-  t.after(() => {
-    c.stopStream()
-    c.revokePreviewUrl()
-    for (const [name, descriptor] of original) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor)
-      else delete globalThis[name]
-    }
-  })
   for (const name of PhotoCapture.targets) c[name + "Target"] = target()
   Object.assign(c, {
     hasCanvasTarget: true, hasVideoTarget: true, hasSkipBtnTarget: true,
@@ -285,7 +294,7 @@ test("barcode lookup keeps the camera live until a failed lookup releases it for
   c.formTarget = { requestSubmit() { submitted++ } }
   c.hasLicenseNumberTarget = true
   c.licenseNumberTarget = {}
-  const scan = () => c.handleBarcode("DLDAQTEST123\nDAJCA", { skipTelemetry: true })
+  const scan = () => c.handleBarcode("DLDAQTEST123\nDAJCA")
   scan()
   scan()
   assert.equal(submitted, 1)
@@ -393,4 +402,238 @@ test("a returning visitor releases the barcode camera when there is no front ste
   barcode.disconnect()
   assert.equal(stops, 1)
   assert.equal(barcode.stream, null)
+})
+
+test("continuous reads keep 720p through a slow scan and submit immediately with the camera live", async t => {
+  const fake = globalsForTest(t)
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] })
+  const c = new BarcodeScanner()
+  let next, submitted = 0, reads = 0, now = 100
+  t.mock.method(performance, "now", () => now)
+  const reports = []
+  fake("document", { hidden: false, createElement: canvas, querySelector: () => null })
+  fake("window", { location: { pathname: "/kiosk" }, navigator: {} })
+  fake("fetch", async (_, options) => reports.push(JSON.parse(options.body)))
+  c.hasVideoTarget = c.hasGuideTarget = true
+  c.guideTarget = { dataset: {}, getBoundingClientRect: () => ({ left: 19.2, top: 54, width: 441.6, height: 192 }) }
+  const probe = new Uint8ClampedArray(256 * 96 * 4).fill(210)
+  c.videoTarget = {
+    readyState: 4, videoWidth: 720, videoHeight: 1280, frame: { pixels: probe },
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 480, height: 300 }),
+    requestVideoFrameCallback(fn) { next = fn; return 1 },
+    cancelVideoFrameCallback() { next = null }
+  }
+  const changes = []
+  const track = new EventTarget()
+  track.stop = () => assert.fail("Camera released before lookup")
+  track.getCapabilities = () => ({ focusMode: ["continuous"] })
+  track.applyConstraints = async options => changes.push(options)
+  let constraints
+  track.getConstraints = () => constraints
+  fake("navigator", { mediaDevices: { async getUserMedia({ video }) {
+    constraints = video
+    return { active: true, getTracks: () => [track], getVideoTracks: () => [track] }
+  } } })
+  c.videoTarget.play = async () => {}
+  c.videoTarget.setAttribute = () => {}
+  c.formTarget = { requestSubmit() { submitted++ } }
+  c.decoder = {
+    close() {},
+    async decode(image, options) {
+      reads++
+      assert.equal(options.tryHarder, true)
+      assert.equal(options.tryRotate, reads % 5 === 0)
+      now += 4
+      return { decodeMs: 4, text: reads === 184 ? "DLDAQTEST123\nDCSMIDDLETON" : null }
+    }
+  }
+  c.resetMetrics()
+  c.scanning = true
+  c.wasmLoadMs = 35
+  c.cameraSession = Symbol()
+  await c.startCameraStream(c.cameraSession)
+  assert.equal(constraints.width.ideal, 1280)
+  assert.equal(constraints.height.ideal, 720)
+  assert.equal(constraints.frameRate.ideal, 30)
+  c.decodeLoopStartedAt = now
+  c.startCanvasScanLoop(c.cameraSession)
+  // Stay idle beyond the old six-second resolution switch, then present a barcode.
+  for (let frame = 1; frame <= 184; frame++) {
+    if (frame === 184) {
+      for (let i = 0; i < probe.length; i += 32) probe.fill(10, i, i + 16)
+    }
+    now = c.decodeLoopStartedAt + frame * 1000 / 30
+    await next(now)
+    assert.equal(reads, frame)
+  }
+  assert.deepEqual(changes, [{ ...constraints, advanced: [{ focusMode: "continuous" }] }])
+  assert.equal(next, null)
+  assert.equal(c.guideTarget.dataset.state, "success")
+  assert.equal(submitted, 1)
+  t.mock.timers.tick(500)
+  assert.equal(submitted, 1)
+  assert.equal(reports.length, 1)
+  assert.equal(reports[0].wasm_load_ms, 35)
+  assert.equal(reports[0].metadata.pattern_to_decode_ms, 4)
+  assert.equal(reports[0].metadata.scan_mode, "continuous")
+  assert.equal(reports[0].metadata.decode_fps, 30)
+  assert.equal(reports[0].metadata.strategy, "wide")
+  assert.equal(reports[0].metadata.crop_size, "720x432")
+  assert.doesNotMatch(JSON.stringify(reports), /TEST123|MIDDLETON/)
+})
+
+test("a camera that never plays is released and retried only once", async t => {
+  const fake = globalsForTest(t)
+  t.mock.timers.enable({ apis: ["setTimeout"] })
+  fake("document", { hidden: false })
+  let attempts = 0, stopped = 0
+  fake("navigator", { mediaDevices: { async getUserMedia() {
+    attempts++
+    const track = new EventTarget()
+    track.stop = () => stopped++
+    return { getTracks: () => [track], getVideoTracks: () => [track] }
+  } } })
+  fake("Worker", class {
+    postMessage({ id }) { this.onmessage({ data: { id } }) }
+    terminate() {}
+  })
+  const c = new BarcodeScanner()
+  c.hasVideoTarget = c.hasStatusTarget = true
+  c.statusTarget = {}
+  c.videoTarget = { setAttribute() {}, play: () => new Promise(() => {}), pause() {} }
+  const started = c.start()
+  await flush()
+  t.mock.timers.tick(4000)
+  await flush()
+  assert.equal(attempts, 2)
+  t.mock.timers.tick(4000)
+  await started
+  assert.equal(stopped, 2)
+  assert.equal(c.scanning, false)
+  assert.equal(c.videoTarget.srcObject, null)
+  assert.match(c.statusTarget.textContent, /try again/)
+})
+
+test("a non-ID barcode cannot submit the kiosk form", () => {
+  const c = new BarcodeScanner()
+  c.formTarget = { requestSubmit() { assert.fail("Submitted a barcode without ID fields") } }
+  c.hasStatusTarget = true
+  c.statusTarget = {}
+  c.reportTelemetry = () => {}
+  c.handleBarcode("not an ID")
+  assert.match(c.statusTarget.textContent, /standard ID fields/)
+})
+
+const ultraWide = { kind: "videoinput", label: "Back Ultra Wide Camera", deviceId: "private-lens-id" }
+const triple = { kind: "videoinput", label: "Back Triple Camera", deviceId: "triple" }
+
+function iphoneScanner(t, devices) {
+  const fake = globalsForTest(t)
+  const c = new BarcodeScanner()
+  const requests = [], stopped = [], played = [], reports = []
+  const mediaDevices = {
+    enumerateDevices: async () => devices,
+    async getUserMedia({ video }) {
+      requests.push(video)
+      const lens = video.deviceId?.exact === ultraWide.deviceId ? ultraWide : triple
+      const track = new EventTarget()
+      track.label = lens.label
+      track.getSettings = () => ({ deviceId: lens.deviceId, frameRate: 30 })
+      track.stop = () => stopped.push(lens.label)
+      return { active: true, getTracks: () => [track], getVideoTracks: () => [track] }
+    }
+  }
+  fake("navigator", { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)", mediaDevices })
+  fake("window", { location: { pathname: "/kiosk" }, navigator, removeEventListener() {} })
+  fake("document", { querySelector: () => null, removeEventListener() {} })
+  fake("fetch", async (_, options) => reports.push(JSON.parse(options.body)))
+  c.hasVideoTarget = true
+  c.videoTarget = {
+    setAttribute() {}, pause() {},
+    async play() { played.push(this.srcObject.getVideoTracks()[0].label) }
+  }
+  c.resetMetrics()
+  c.cameraSession = Symbol()
+  return { c, mediaDevices, requests, stopped, played, reports }
+}
+
+test("iPhone selects only the physical rear Ultra Wide and hands it to front capture", async t => {
+  const { c, requests, stopped, played, reports } = iphoneScanner(t, [
+    triple, { ...ultraWide, label: "Front Ultra Wide Camera", deviceId: "front" },
+    { ...ultraWide, label: "Back Dual Wide Camera", deviceId: "dual" }, ultraWide
+  ])
+  await c.startCameraStream(c.cameraSession)
+  assert.equal(requests.length, 1)
+  assert.deepEqual(requests[0].deviceId, { exact: ultraWide.deviceId })
+  assert.equal(requests[0].width.ideal, 1280)
+  assert.equal(requests[0].frameRate.ideal, 30)
+  assert.deepEqual(played, [ultraWide.label])
+  const stream = c.stream
+  const front = {}
+  document.getElementById = () => front
+  c.formTarget = { requestSubmit() {} }
+  c.handleBarcode("DLDAQTEST123")
+  c.disconnect()
+  assert.equal(front.srcObject, stream)
+  assert.deepEqual(stopped, [])
+  assert.equal(reports[0].camera_label, ultraWide.label)
+  assert.equal(reports[0].metadata.camera_selection, "ultra_wide")
+  assert.ok(!JSON.stringify(reports).includes(ultraWide.deviceId))
+})
+
+test("first permission grant reveals lenses before the preview plays", async t => {
+  const { c, mediaDevices, requests, stopped, played } = iphoneScanner(t, [])
+  mediaDevices.enumerateDevices = async () => requests.length ? [triple, ultraWide] : [{ kind: "videoinput", label: "" }]
+  await c.startCameraStream(c.cameraSession)
+  assert.equal(requests.length, 2)
+  assert.deepEqual(stopped, [triple.label])
+  assert.deepEqual(played, [ultraWide.label])
+  assert.equal(c.cameraMeta.selection, "ultra_wide")
+  c.stop()
+})
+
+test("hidden lens labels keep the original rear stream without a restart", async t => {
+  const { c, requests, stopped, played } = iphoneScanner(t, [triple, { ...ultraWide, label: "" }])
+  await c.startCameraStream(c.cameraSession)
+  assert.equal(requests.length, 1)
+  assert.equal(c.cameraMeta.selection, "automatic")
+  assert.deepEqual(stopped, [])
+  assert.deepEqual(played, [triple.label])
+  c.stop()
+})
+
+test("a rejected exact lens falls back to 720p and a denied permission is never retried", async t => {
+  const { c, mediaDevices, requests, played } = iphoneScanner(t, [ultraWide])
+  const open = mediaDevices.getUserMedia
+  mediaDevices.getUserMedia = async options => {
+    if (options.video.deviceId) throw new DOMException("Unavailable", "OverconstrainedError")
+    return open(options)
+  }
+  await c.startCameraStream(c.cameraSession)
+  assert.equal(requests[0].height.ideal, 720)
+  assert.equal(c.cameraMeta.selection, "fallback")
+  assert.deepEqual(played, [triple.label])
+  c.stop()
+  c.cameraSession = Symbol()
+  let calls = 0
+  mediaDevices.getUserMedia = async () => {
+    calls++
+    throw new DOMException("Denied", "NotAllowedError")
+  }
+  await assert.rejects(c.startCameraStream(c.cameraSession), { name: "NotAllowedError" })
+  assert.equal(calls, 1)
+})
+
+test("cancelling during lens discovery releases the permission stream and never reopens it", async t => {
+  const { c, mediaDevices, requests, stopped, played } = iphoneScanner(t, [])
+  let finish
+  mediaDevices.enumerateDevices = () => requests.length ? new Promise(resolve => { finish = resolve }) : []
+  const opening = c.startCameraStream(c.cameraSession)
+  await flush()
+  c.stop()
+  finish([ultraWide])
+  await opening
+  assert.equal(requests.length, 1)
+  assert.deepEqual(stopped, [triple.label])
+  assert.deepEqual(played, [])
 })
