@@ -24,7 +24,8 @@ function jpeg(canvas, quality) {
 export default class extends Controller {
   static targets = [
     "viewport", "video", "guide", "hint", "autoStatus", "skipBtn", "frontHeading", "profileHeading",
-    "canvas", "livePreview", "preview", "fileInput", "startBtn", "snapBtn", "retakeBtn"
+    "canvas", "livePreview", "preview", "fileInput", "startBtn", "snapBtn", "retakeBtn",
+    "flipPrompt", "flipHeading"
   ]
 
   static values = {
@@ -51,7 +52,11 @@ export default class extends Controller {
     document.addEventListener("visibilitychange", this.boundVisibility)
     window.addEventListener("pagehide", this.boundStop)
 
-    if (this.autoStartValue) {
+    if (this.hasFlipPromptTarget && !this.flipPromptTarget.hidden) {
+      // The barcode stream can stay attached while the visitor turns the card.
+      // Wait for confirmation before starting the preview or evaluating frames.
+      this.flipHeadingTarget.focus()
+    } else if (this.autoStartValue) {
       this.startFrame = requestAnimationFrame(() => this.startCamera({ automatic: true }))
     }
   }
@@ -65,7 +70,14 @@ export default class extends Controller {
     this.revokePreviewUrl()
   }
 
+  confirmFlip() {
+    if (this.flipPromptTarget.hidden) return
+    this.flipPromptTarget.hidden = true
+    return this.startCamera({ automatic: true })
+  }
+
   showProfile() {
+    if (this.hasFlipPromptTarget) this.flipPromptTarget.hidden = true
     this.element.classList.remove("is-scanning-front")
     this.skipBtnTarget.classList.add("d-none")
     this.profileHeadingTarget.focus()

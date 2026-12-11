@@ -30,7 +30,12 @@ class LicenseFrameCheckTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_turbo_stream action: "replace", target: "kiosk-id-scan" do
       assert_select "main.is-scanning-front[data-photo-capture-auto-capture-url-value=?]", kiosk_license_frame_check_path
-      assert_select "h1", text: "Flip your ID"
+      assert_select "section[data-photo-capture-target=flipPrompt]" do
+        assert_select "h1[tabindex='-1']", text: "Flip your ID"
+        assert_select "button[type=button][data-action=?]", "photo-capture#confirmFlip"
+        assert_select "button[type=button][data-action=?]", "photo-capture#skipPhoto"
+      end
+      assert_select "h1[data-photo-capture-target=frontHeading]", text: "Show the front of your ID"
       assert_select "video#kiosk-front-camera[data-photo-capture-target=video][playsinline][muted]"
       assert_select "canvas[data-photo-capture-target=livePreview]"
       assert_select "form[action=?][enctype='multipart/form-data']", kiosk_registrations_path do
@@ -42,6 +47,18 @@ class LicenseFrameCheckTest < ActionDispatch::IntegrationTest
         assert_select "select[name='user[user_type]'] option[selected][value=vendor]"
       end
     end
+  end
+
+  test "the flip prompt follows a barcode redirect but stays off a direct registration" do
+    AppSetting.set_kiosk_access_code!("frontscan")
+    get new_kiosk_registration_path(code: "frontscan")
+    assert_response :success
+    assert_select "[data-photo-capture-target=flipPrompt]", count: 0
+
+    post kiosk_check_ins_path, params: { scan: { license_number: "NEW999", license_state: "CA" } }
+    assert_redirected_to new_kiosk_registration_path
+    follow_redirect!
+    assert_select "[data-photo-capture-target=flipPrompt]", count: 1
   end
 
   test "a returning visitor goes straight to their visit when the scanner submits through Turbo" do

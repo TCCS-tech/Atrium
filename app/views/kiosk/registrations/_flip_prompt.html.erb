@@ -1,0 +1,41 @@
+<section class="kiosk-flip-prompt" data-photo-capture-target="flipPrompt" aria-labelledby="flip-title">
+  <div class="kiosk-flip-message">
+    <p id="flip-success" class="kiosk-flip-success"><%= kiosk_icon :check, stroke_width: 3 %> Barcode scanned</p>
+    <h1 id="flip-title" tabindex="-1" data-photo-capture-target="flipHeading"
+        aria-describedby="flip-success flip-instruction">Flip your ID</h1>
+    <p id="flip-instruction">Turn the <strong>photo side</strong> toward the camera so we can make your visitor badge.</p>
+  </div>
+
+  <div class="kiosk-flip-demo" aria-hidden="true">
+    <div class="kiosk-flip-card">
+      <svg viewBox="0 0 192 120" fill="none" class="kiosk-flip-back">
+        <rect width="192" height="120" rx="12" fill="#f6f9fd"/>
+        <path d="M0 20h192v22H0z" fill="#193653"/>
+        <path d="M22 61h148" stroke="#9ab1c8" stroke-width="5" stroke-linecap="round"/>
+        <path d="M20 86h152" stroke="#193653" stroke-width="24" stroke-dasharray="3 2 1 2 5 3 1 4 2 2 4 2"/>
+      </svg>
+      <svg viewBox="0 0 192 120" fill="none">
+        <rect width="192" height="120" rx="12" fill="#f6f9fd"/>
+        <path d="M0 12Q0 0 12 0h168q12 0 12 12v10H0Z" fill="#75b5ed"/>
+        <rect x="16" y="36" width="58" height="68" rx="7" fill="#d6e9fa"/>
+        <circle cx="45" cy="58" r="13" fill="#285c90"/>
+        <path d="M21 104a24 28 0 0 1 48 0" fill="#285c90"/>
+        <path d="M93 46h56" stroke="#193653" stroke-width="8" stroke-linecap="round"/>
+        <path d="M93 65h79M93 79h60M93 93h37" stroke="#9ab1c8" stroke-width="6" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <svg class="kiosk-flip-arrow" viewBox="0 0 280 64" fill="none" stroke="#f6cf79"
+         stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M28 6C-53 68 325 68 252 6m-4 21 4-21 21 7"/>
+    </svg>
+  </div>
+
+  <div class="kiosk-flip-actions">
+    <button type="button" class="kiosk-btn" data-action="photo-capture#confirmFlip">
+      I’ve flipped my ID <%= kiosk_icon :arrow_right, stroke_width: 2.5 %>
+    </button>
+    <button type="button" class="kiosk-btn" data-action="photo-capture#skipPhoto">
+      Continue without a photo
+    </button>
+  </div>
+</section>

@@ -314,6 +314,67 @@ function frontScanner(t) {
   return c
 }
 
+function flipScreen(t) {
+  const c = frontScanner(t)
+  c.stopStream()
+  c.hasFlipPromptTarget = c.autoStartValue = c.autoCaptureEnabledValue = true
+  c.autoCaptureUrlValue = "/frame-check"
+  c.flipPromptTarget.hidden = false
+  c.hintTarget.textContent = "Fit the front in the box"
+  c.fileInputTarget.form = new EventTarget()
+  c.fileInputTarget.form.requestSubmit = () => assert.fail("Premature registration")
+  document.addEventListener = window.addEventListener = () => {}
+  document.removeEventListener = () => {}
+  const track = { stop: t.mock.fn() }
+  const stream = { active: true, getTracks: () => [track] }
+  c.videoTarget.srcObject = stream
+  c.videoTarget.play = t.mock.fn(async () => {})
+  c.flipHeadingTarget.focus = t.mock.fn()
+  c.frontHeadingTarget.focus = t.mock.fn()
+  c.profileHeadingTarget.focus = t.mock.fn()
+  c.connect()
+  return { c, stream, track }
+}
+
+test("the flip prompt waits for confirmation, then starts front evaluation once on the handed-off camera", async t => {
+  const { c, stream, track } = flipScreen(t)
+  assert.equal(c.flipHeadingTarget.focus.mock.callCount(), 1)
+  t.mock.timers.tick(35000)
+  assert.equal(c.nextFrame, undefined)
+  assert.equal(c.videoTarget.play.mock.callCount(), 0)
+  assert.equal(track.stop.mock.callCount(), 0)
+  assert.ok(!c.pollTimer)
+  await Promise.all([c.confirmFlip(), c.confirmFlip()])
+  assert.equal(c.flipPromptTarget.hidden, true)
+  assert.equal(c.frontHeadingTarget.focus.mock.callCount(), 1)
+  assert.equal(c.videoTarget.play.mock.callCount(), 1)
+  assert.equal(c.stream, stream)
+  assert.ok(c.pollTimer)
+  c.disconnect()
+  assert.equal(track.stop.mock.callCount(), 1)
+})
+
+test("skipping from the flip prompt releases the camera and goes directly to the profile", async t => {
+  const { c, track } = flipScreen(t)
+  c.skipPhoto()
+  assert.equal(c.flipPromptTarget.hidden, true)
+  assert.equal(c.element.classList.contains("is-scanning-front"), false)
+  assert.equal(c.profileHeadingTarget.focus.mock.callCount(), 1)
+  assert.equal(track.stop.mock.callCount(), 1)
+  assert.equal(c.videoTarget.srcObject, null)
+  await c.confirmFlip()
+  assert.equal(c.videoTarget.play.mock.callCount(), 0)
+  assert.ok(!c.pollTimer)
+})
+
+test("leaving during the flip prompt closes the pending stream without evaluating an image", t => {
+  const { c, track } = flipScreen(t)
+  c.disconnect()
+  assert.equal(track.stop.mock.callCount(), 1)
+  assert.equal(c.videoTarget.srcObject, null)
+  assert.ok(!c.pollTimer)
+})
+
 test("a front capture advances to the profile with the file intact, then retake returns to the guide", async t => {
   const c = frontScanner(t)
   globalThis.fetch = () => decision({ ready: true })

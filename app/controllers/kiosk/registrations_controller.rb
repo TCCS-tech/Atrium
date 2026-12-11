@@ -2,6 +2,7 @@ module Kiosk
   class RegistrationsController < BaseController
     def new
       prepare_registration
+      render :new, locals: { front_scan: session[:pending_scan].present? }
     end
 
     def create

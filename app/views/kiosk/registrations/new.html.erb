@@ -25,9 +25,11 @@
     </div>
 
     <% if front_scan %>
+      <%= render "kiosk/registrations/flip_prompt" %>
+
       <header class="kiosk-register-header kiosk-front-instructions">
-        <p class="kiosk-home-eyebrow">Barcode scanned &middot; First visit</p>
-        <h1 class="kiosk-scan-title" data-photo-capture-target="frontHeading" tabindex="-1">Flip your ID</h1>
+        <p class="kiosk-home-eyebrow">Badge photo</p>
+        <h1 class="kiosk-scan-title" data-photo-capture-target="frontHeading" tabindex="-1">Show the front of your ID</h1>
         <p class="kiosk-scan-lede">
           Fit the <strong>entire front</strong> inside the dotted box.
           <% if auto_capture %>

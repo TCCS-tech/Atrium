@@ -40,7 +40,7 @@ Use the admin ID scanner to test the device and scan telemetry to compare camera
 
 ### Front ID auto-capture
 
-The sign-in page reads the back barcode locally. Returning visitors go straight to their visit. For a first visit, the scanner switches to the front of the ID on the same page. Capturing or skipping the photo reveals the prefilled registration form. Retaking the photo keeps the visitor’s edits.
+The sign-in page reads the back barcode locally. Returning visitors go straight to their visit. On a first visit, the scanner shows how to flip the ID and waits for confirmation before evaluating any front images. Visitors can also skip the photo from this screen. Capturing or skipping the photo reveals the prefilled registration form. Retaking the photo keeps the visitor’s edits.
 
 The kiosk and admin crop tester default to manual capture. Set `AUTO_CAPTURE_ENABLED=true` with `GEMINI_API_KEY` to enable Gemini Decisions. This is independent of the final portrait cropper. For local testing, set `AUTO_CAPTURE_ENABLED=true`, `AUTO_CAPTURE_ADAPTER=mock` and `PHOTO_CROPPER_ADAPTER=mock`. The mock evaluator accepts the first locally qualifying card.
 
