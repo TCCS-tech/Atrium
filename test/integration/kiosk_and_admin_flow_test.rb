@@ -92,64 +92,56 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
     assert_select "input[name='scan[visitor_type]']", count: 0
   end
 
-  test "vendor sign in preselects vendor type on first-time registration" do
+  test "vendor sign in displays the selected type without a selector" do
     post dev_login_path(role: "user")
 
     post kiosk_check_ins_path, params: {
-      scan: { firstname: "Dana", lastname: "Cruz", license_number: "V55555", license_state: "CA", visitor_type: "vendor" }
+      scan: { firstname: "Dana", lastname: "Cruz", date_of_birth: "1985-06-15", license_number: "V55555", license_state: "CA", visitor_type: "vendor" }
     }
     assert_redirected_to new_kiosk_registration_path
     follow_redirect!
     assert_select "main.kiosk-accent-vendor"
-    assert_select "select[name='user[user_type]'] option[selected][value=vendor]"
+    assert_select ".kiosk-profile-summary dd", text: "Vendor / Contractor"
+    assert_select "[name='user[user_type]']", count: 0
   end
 
   test "first-time visitor registration flow" do
     post dev_login_path(role: "user")
 
     post kiosk_check_ins_path, params: {
-      scan: { firstname: "New", lastname: "Vendor", license_number: "V99999", license_state: "CA", location: "gate" }
+      scan: { firstname: "New", lastname: "Vendor", date_of_birth: "1985-06-15", visitor_type: "vendor",
+              license_number: "V99999", license_state: "CA", location: "gate" }
     }
     assert_redirected_to new_kiosk_registration_path
     follow_redirect!
     assert_response :success
     assert_includes response.body, "First-Time Visitor Registration"
 
-    # Missing phone and date_of_birth are rejected
-    post kiosk_registrations_path, params: {
-      license_number: "V99999",
-      location: "gate",
-      user: {
-        firstname: "New",
-        lastname: "Vendor",
-        user_type: "vendor",
-        license_state: "CA"
-      }
-    }
+    post kiosk_registrations_path, params: { user: { phone: "", company: "Acme Electric" } }
     assert_response :unprocessable_entity
     assert_includes response.body, "Phone can&#39;t be blank"
-    assert_includes response.body, "Date of birth can&#39;t be blank"
+    assert_select ".kiosk-profile-summary dd", text: "New"
+    assert_select "input[name='user[company]'][value='Acme Electric']"
+    assert_select "[data-photo-capture-target=flipPrompt]", count: 0
 
     post kiosk_registrations_path, params: {
-      license_number: "V99999",
-      location: "gate",
-      user: {
-        firstname: "New",
-        lastname: "Vendor",
-        date_of_birth: "1985-06-15",
-        phone: "7605550188",
-        email: "new.vendor@example.com",
-        company: "Acme Electric",
-        user_type: "vendor",
-        license_state: "CA"
-      }
+      license_number: "CHANGED",
+      user: { phone: "7605550188", company: "Acme Electric", email: "ignore@example.com",
+              firstname: "Other", lastname: "Name", date_of_birth: "1990-01-01", user_type: "employee", license_state: "NY" }
     }
 
     visit = Visit.last
     assert_redirected_to kiosk_visit_path(visit)
     assert visit.checked_in?
     assert_equal "gate", visit.location
-    assert_equal "Acme Electric", visit.visitor.company
+    visitor = visit.visitor
+    assert_equal "Acme Electric", visitor.company
+    assert_equal "New Vendor", visitor.full_name
+    assert_equal Date.new(1985, 6, 15), visitor.date_of_birth
+    assert_equal "vendor", visitor.user_type
+    assert_equal "CA", visitor.license_state
+    assert_equal User.digest_license(license_number: "V99999", state: "CA"), visitor.license_number_digest
+    assert_nil visitor.email
   end
 
   test "blacklisted visitor triggers red alert and admin can override, force sign-out, and send SMS" do
@@ -158,11 +150,11 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
     # Kiosk scans blacklisted visitor
     post dev_login_path(role: "user")
     post kiosk_check_ins_path, params: {
-      scan: { firstname: "Marcus", lastname: "Vance" }
+      scan: { firstname: "Marcus", lastname: "Vance", date_of_birth: "1980-05-12" }
     }
     # Since no license/DOB match yet, register them
     post kiosk_registrations_path, params: {
-      user: { firstname: "Marcus", lastname: "Vance", phone: "7605550199", date_of_birth: "1980-05-12", user_type: "guardian" }
+      user: { phone: "7605550199" }
     }
 
     visit = Visit.last

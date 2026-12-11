@@ -42,15 +42,18 @@ class KioskGuestModeTest < ActionDispatch::IntegrationTest
 
     # Guest CAN sign in themselves and view their own visit & badge
     post kiosk_check_ins_path, params: {
-      scan: { firstname: "Qr", lastname: "Visitor", location: "gate" }
+      scan: { firstname: "Qr", lastname: "Visitor", date_of_birth: "1982-04-10", visitor_type: "guardian", location: "gate" }
     }
     assert_redirected_to new_kiosk_registration_path
 
     post kiosk_registrations_path, params: {
       location: "gate",
-      user: { firstname: "Qr", lastname: "Visitor", phone: "7605550111", date_of_birth: "1982-04-10", user_type: "guardian" }
+      user: { phone: "7605550111", user_type: "vendor", company: "Ignored", email: "ignored@example.com" }
     }
     own_visit = Visit.last
+    assert_equal "guardian", own_visit.visitor.user_type
+    assert_nil own_visit.visitor.email
+    assert_nil own_visit.visitor.company
     assert_redirected_to kiosk_visit_path(own_visit)
 
     get kiosk_visit_path(own_visit)

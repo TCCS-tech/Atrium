@@ -23,7 +23,7 @@ function jpeg(canvas, quality) {
 
 export default class extends Controller {
   static targets = [
-    "viewport", "video", "guide", "hint", "autoStatus", "skipBtn", "frontHeading", "profileHeading",
+    "viewport", "video", "guide", "hint", "autoStatus", "skipBtn", "frontHeading", "phone", "phoneError",
     "canvas", "livePreview", "preview", "fileInput", "startBtn", "snapBtn", "retakeBtn",
     "flipPrompt", "flipHeading"
   ]
@@ -56,6 +56,10 @@ export default class extends Controller {
       // The barcode stream can stay attached while the visitor turns the card.
       // Wait for confirmation before starting the preview or evaluating frames.
       this.flipHeadingTarget.focus()
+    } else if (this.hasPhoneTarget) {
+      // A validation error returns to the profile, without reopening the camera.
+      this.skipping = !this.fileInputTarget.files.length
+      this.phoneTarget.focus()
     } else if (this.autoStartValue) {
       this.startFrame = requestAnimationFrame(() => this.startCamera({ automatic: true }))
     }
@@ -80,7 +84,18 @@ export default class extends Controller {
     if (this.hasFlipPromptTarget) this.flipPromptTarget.hidden = true
     this.element.classList.remove("is-scanning-front")
     this.skipBtnTarget.classList.add("d-none")
-    this.profileHeadingTarget.focus()
+    this.phoneTarget.focus()
+  }
+
+  registrationFinished(event) {
+    if (event.detail.fetchResponse?.statusCode !== 422) return
+    this.phoneTarget.setAttribute("aria-invalid", "true")
+    this.phoneTarget.focus()
+  }
+
+  clearPhoneError() {
+    this.phoneTarget.removeAttribute("aria-invalid")
+    this.phoneErrorTarget.textContent = ""
   }
 
   skipPhoto() {

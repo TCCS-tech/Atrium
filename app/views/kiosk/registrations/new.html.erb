@@ -6,10 +6,11 @@
 
 <% accent_type = @visitor.user_type == "vendor" ? "vendor" : "guardian" %>
 
-<% front_scan = local_assigns.fetch(:front_scan, false) %>
+<% complete_scan = @visitor.firstname.present? && @visitor.lastname.present? && @visitor.date_of_birth.present? %>
+<% front_scan = complete_scan && local_assigns.fetch(:front_scan, false) %>
 <% auto_capture = LicenseFrameEvaluator.available? %>
 <main class="kiosk-home kiosk-register kiosk-accent-<%= accent_type %><%= " is-scanning-front" if front_scan %>"
-      data-controller="photo-capture"
+      data-controller="<%= "photo-capture" if complete_scan %>"
       data-photo-capture-auto-capture-url-value="<%= kiosk_license_frame_check_path if auto_capture %>">
   <div class="kiosk-register-inner">
     <div class="kiosk-scan-topbar">
@@ -24,8 +25,16 @@
       </span>
     </div>
 
-    <% if front_scan %>
-      <%= render "kiosk/registrations/flip_prompt" %>
+    <% unless complete_scan %>
+      <section class="kiosk-register-card text-center my-auto" aria-labelledby="rescan-heading">
+        <h1 class="h3 fw-bold" id="rescan-heading">Scan your ID to continue</h1>
+        <p>We need your first name, last name and date of birth from the barcode. If the scan still misses a detail, please ask the front office for help.</p>
+        <%= link_to new_kiosk_check_in_path(visitor_type: @visitor.user_type), class: "kiosk-btn kiosk-btn-primary" do %>
+          <%= kiosk_icon :scan %> Scan ID
+        <% end %>
+      </section>
+    <% else %>
+      <%= render "kiosk/registrations/flip_prompt" if front_scan %>
 
       <header class="kiosk-register-header kiosk-front-instructions">
         <p class="kiosk-home-eyebrow">Badge photo</p>
@@ -39,101 +48,74 @@
           <% end %>
         </p>
       </header>
-    <% end %>
 
-    <header class="kiosk-register-header kiosk-profile-instructions">
-      <p class="kiosk-home-eyebrow">First-Time Visitor Registration</p>
-      <h1 class="kiosk-scan-title" data-photo-capture-target="profileHeading" tabindex="-1">Complete your profile</h1>
-      <p class="kiosk-scan-lede">
-        <% if front_scan %>
-          Confirm your details and add your mobile number to sign in.
-        <% else %>
-          Welcome! Confirm your details and capture the front of your ID for your visitor badge.
+      <header class="kiosk-register-header kiosk-profile-instructions">
+        <p class="kiosk-home-eyebrow">First-Time Visitor Registration</p>
+        <h1 class="kiosk-scan-title">Complete your profile</h1>
+      </header>
+
+      <section class="kiosk-register-card" aria-label="Visitor registration form">
+        <% if @visitor.errors.any? %>
+          <div class="alert alert-danger kiosk-register-errors" role="alert">
+            <ul class="mb-0">
+              <% @visitor.errors.full_messages.each do |msg| %>
+                <li><%= msg %></li>
+              <% end %>
+            </ul>
+          </div>
         <% end %>
-      </p>
-    </header>
 
-    <section class="kiosk-register-card" aria-label="Visitor registration form">
-      <% if @visitor.errors.any? %>
-        <div class="alert alert-danger kiosk-register-errors" role="alert">
-          <ul class="mb-0">
-            <% @visitor.errors.full_messages.each do |msg| %>
-              <li><%= msg %></li>
-            <% end %>
-          </ul>
-        </div>
-      <% end %>
+        <%= form_with model: @visitor,
+              url: kiosk_registrations_path,
+              method: :post,
+              multipart: true,
+              class: "kiosk-register-form",
+              data: {
+                controller: "kiosk-location submit-loading",
+                kiosk_location_initial_value: (@location.presence || session[:kiosk_location]).to_s,
+                submit_loading_label_value: "Completing Registration...",
+                action: "submit->submit-loading#start turbo:submit-end->photo-capture#registrationFinished"
+              } do |f| %>
+          <%= hidden_field_tag :location, @location.presence || session[:kiosk_location], data: { kiosk_location_target: "input" } %>
 
-      <%= form_with model: @visitor,
-            url: kiosk_registrations_path,
-            method: :post,
-            multipart: true,
-            class: "kiosk-register-form",
-            data: {
-              controller: "kiosk-location submit-loading",
-              kiosk_location_initial_value: (@location.presence || session[:kiosk_location]).to_s,
-              submit_loading_label_value: "Completing Registration...",
-              action: "submit->submit-loading#start"
-            } do |f| %>
-        <%= hidden_field_tag :license_number, @license_number %>
-        <%= hidden_field_tag :location, @location.presence || session[:kiosk_location], data: { kiosk_location_target: "input" } %>
-        <%= f.hidden_field :license_state %>
+          <div class="kiosk-profile-fields">
+            <div class="kiosk-profile-phone">
+              <%= f.label :phone, "Mobile phone number", class: "form-label" %>
+              <%= f.telephone_field :phone, required: true, autocomplete: "tel", inputmode: "tel",
+                    class: "form-control",
+                    aria: { describedby: "phone-help profile-phone-error" }, data: { photo_capture_target: "phone", action: "input->photo-capture#clearPhoneError" } %>
+              <div id="profile-phone-error" role="alert" data-photo-capture-target="phoneError"></div>
+              <p id="phone-help">For campus safety text alerts during your visit.</p>
+            </div>
 
-        <div class="kiosk-register-grid">
-          <div class="kiosk-register-section kiosk-profile-fields">
-            <div class="kiosk-section-heading">
-              <span class="kiosk-section-num">1</span>
+            <% if @visitor.user_type == "vendor" %>
               <div>
-                <h2 class="kiosk-section-title">Your Details</h2>
-                <p class="kiosk-section-sub">Fields marked * are required</p>
+                <%= f.label :company, "Company / affiliation (optional)", class: "form-label" %>
+                <%= f.text_field :company, autocomplete: "organization", class: "form-control form-control-lg" %>
               </div>
-            </div>
+            <% end %>
 
-            <div class="row g-3">
-              <div class="col-12 col-sm-6">
-                <%= f.label :firstname, "First Name *", class: "form-label" %>
-                <%= f.text_field :firstname, required: true, autocomplete: "given-name", class: "form-control form-control-lg" %>
+            <dl class="kiosk-profile-summary" aria-label="Visitor details">
+              <div>
+                <dt>First name</dt>
+                <dd><%= @visitor.firstname %></dd>
               </div>
-              <div class="col-12 col-sm-6">
-                <%= f.label :lastname, "Last Name *", class: "form-label" %>
-                <%= f.text_field :lastname, required: true, autocomplete: "family-name", class: "form-control form-control-lg" %>
+              <div>
+                <dt>Last name</dt>
+                <dd><%= @visitor.lastname %></dd>
               </div>
-              <div class="col-12 col-sm-6 col-md-4 col-lg-6">
-                <%= f.label :date_of_birth, "Date of Birth *", class: "form-label" %>
-                <%= f.date_field :date_of_birth, required: true, class: "form-control form-control-lg" %>
+              <div>
+                <dt>Date of birth</dt>
+                <dd><time datetime="<%= @visitor.date_of_birth.iso8601 %>"><%= @visitor.date_of_birth.strftime("%b %-d, %Y") %></time></dd>
               </div>
-              <div class="col-12 col-sm-6 col-md-4 col-lg-6">
-                <%= f.label :user_type, "Visitor Type *", class: "form-label" %>
-                <%= f.select :user_type,
-                      User::USER_TYPES.map { |t| [ t.titleize, t ] },
-                      {},
-                      class: "form-select form-select-lg" %>
+              <div>
+                <dt>Visitor type</dt>
+                <dd><%= kiosk_visitor_type_label(@visitor.user_type) %></dd>
               </div>
-              <div class="col-12 col-md-4 col-lg-12">
-                <%= f.label :company, "Company / Affiliation", class: "form-label" %>
-                <%= f.text_field :company, class: "form-control form-control-lg", placeholder: "Optional" %>
-              </div>
-              <div class="col-12 col-sm-6">
-                <%= f.label :phone, "Mobile Phone *", class: "form-label" %>
-                <%= f.telephone_field :phone, required: true, autocomplete: "tel", class: "form-control form-control-lg", placeholder: "(760) 555-0123" %>
-                <div class="form-text">Used for campus safety SMS alerts while on site.</div>
-              </div>
-              <div class="col-12 col-sm-6">
-                <%= f.label :email, "Email Address (Optional)", class: "form-label" %>
-                <%= f.email_field :email, autocomplete: "email", class: "form-control form-control-lg", placeholder: "you@example.com" %>
-              </div>
-            </div>
+            </dl>
           </div>
 
-          <div class="kiosk-register-section kiosk-photo-panel">
-            <div class="kiosk-section-heading">
-              <span class="kiosk-section-num">2</span>
-              <div>
-                <h2 class="kiosk-section-title">Driver License Photo</h2>
-                <p class="kiosk-section-sub">Fit the <strong>entire front</strong> of your license inside the dotted box &mdash; we'll automatically crop your portrait.</p>
-              </div>
-            </div>
-
+          <div class="kiosk-photo-panel">
             <div class="kiosk-photo-stage">
               <div data-photo-capture-target="viewport" class="kiosk-scanner-viewport">
                 <div class="kiosk-scanner-idle" aria-hidden="true">
@@ -142,15 +124,14 @@
                 </div>
                 <%= tag.video id: ("kiosk-front-camera" if front_scan), data: { photo_capture_target: "video" },
                       autoplay: true, playsinline: true, "webkit-playsinline": true, muted: true %>
-                <% if front_scan %>
-                  <canvas data-photo-capture-target="livePreview" class="kiosk-camera-preview" aria-hidden="true"></canvas>
-                <% end %>
+                <canvas data-photo-capture-target="livePreview" class="kiosk-camera-preview" aria-hidden="true"></canvas>
                 <div data-photo-capture-target="guide" class="kiosk-scanner-guide"></div>
                 <div data-photo-capture-target="hint" class="kiosk-photo-guide-hint" aria-live="polite">
                   Fit entire front of license inside box
                 </div>
               </div>
               <canvas data-photo-capture-target="canvas" class="d-none"></canvas>
+              <span class="kiosk-photo-empty">No photo added</span>
               <img data-photo-capture-target="preview" class="kiosk-photo-preview d-none" alt="Captured ID preview">
             </div>
 
@@ -160,7 +141,7 @@
                       data-action="photo-capture#startCamera"
                       class="kiosk-btn kiosk-btn-primary">
                 <%= kiosk_icon :camera %>
-                Open Camera
+                Add Photo
               </button>
               <button type="button"
                       data-photo-capture-target="snapBtn"
@@ -189,16 +170,16 @@
                     data: { photo_capture_target: "fileInput", action: "change->photo-capture#previewFile" } %>
             </div>
           </div>
-        </div>
 
-        <div class="kiosk-register-submit">
-          <button type="submit" class="kiosk-btn kiosk-btn-primary" data-submit-loading-target="button">
-            Complete Registration &amp; Sign In
-            <%= kiosk_icon :arrow_right, stroke_width: 2.25 %>
-          </button>
-        </div>
-      <% end %>
-    </section>
+          <div class="kiosk-register-submit">
+            <button type="submit" class="kiosk-btn kiosk-btn-primary" data-submit-loading-target="button">
+              Complete Registration &amp; Sign In
+              <%= kiosk_icon :arrow_right, stroke_width: 2.25 %>
+            </button>
+          </div>
+        <% end %>
+      </section>
+    <% end %>
 
     <footer class="kiosk-home-footer">
       <%= kiosk_icon :shield, class: "kiosk-footer-icon" %>

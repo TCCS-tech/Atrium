@@ -308,8 +308,9 @@ test("barcode lookup keeps the camera live until a failed lookup releases it for
 
 function frontScanner(t) {
   const c = scanner(t)
-  c.hasFrontHeadingTarget = true
+  c.hasFrontHeadingTarget = c.hasPhoneTarget = true
   c.element = target()
+  c.phoneTarget.focus = t.mock.fn()
   c.element.classList.add("is-scanning-front")
   return c
 }
@@ -331,7 +332,6 @@ function flipScreen(t) {
   c.videoTarget.play = t.mock.fn(async () => {})
   c.flipHeadingTarget.focus = t.mock.fn()
   c.frontHeadingTarget.focus = t.mock.fn()
-  c.profileHeadingTarget.focus = t.mock.fn()
   c.connect()
   return { c, stream, track }
 }
@@ -359,7 +359,7 @@ test("skipping from the flip prompt releases the camera and goes directly to the
   c.skipPhoto()
   assert.equal(c.flipPromptTarget.hidden, true)
   assert.equal(c.element.classList.contains("is-scanning-front"), false)
-  assert.equal(c.profileHeadingTarget.focus.mock.callCount(), 1)
+  assert.equal(c.phoneTarget.focus.mock.callCount(), 1)
   assert.equal(track.stop.mock.callCount(), 1)
   assert.equal(c.videoTarget.srcObject, null)
   await c.confirmFlip()
@@ -383,11 +383,25 @@ test("a front capture advances to the profile with the file intact, then retake 
   t.mock.timers.tick(220)
   assert.equal(c.element.classList.contains("is-scanning-front"), false)
   assert.equal(c.fileInputTarget.files.length, 1)
+  assert.equal(c.phoneTarget.focus.mock.callCount(), 1)
   assert.equal(c.stream, null)
   c.startCamera()
   assert.ok(c.element.classList.contains("is-scanning-front"))
   assert.equal(c.fileInputTarget.files.length, 0)
   assert.equal(c.skipBtnTarget.classList.contains("d-none"), false)
+})
+
+test("correcting a rejected phone number keeps the photo and returns focus to the number", t => {
+  const c = frontScanner(t)
+  const photo = new File(["test"], "license_front.jpg")
+  c.fileInputTarget.files = [photo]
+  c.phoneErrorTarget.textContent = "Phone has already been taken"
+  c.phoneTarget.setAttribute = t.mock.fn()
+  c.registrationFinished({ detail: { fetchResponse: { statusCode: 422 } } })
+  assert.equal(c.phoneTarget.focus.mock.callCount(), 1)
+  c.clearPhoneError()
+  assert.equal(c.phoneErrorTarget.textContent, "")
+  assert.equal(c.fileInputTarget.files[0], photo)
 })
 
 test("skipping the front photo reveals the profile without submitting it", t => {

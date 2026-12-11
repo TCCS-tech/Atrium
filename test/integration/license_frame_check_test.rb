@@ -40,11 +40,19 @@ class LicenseFrameCheckTest < ActionDispatch::IntegrationTest
       assert_select "canvas[data-photo-capture-target=livePreview]"
       assert_select "form[action=?][enctype='multipart/form-data']", kiosk_registrations_path do
         assert_select "input[name='user[license_front_image]'][type=file]", count: 1
-        assert_select "input[name='user[firstname]'][value=Dana]"
-        assert_select "input[name='user[date_of_birth]'][value='1985-04-20']"
-        assert_select "input[name=license_number][value=NEW999]"
         assert_select "input[name=location][value=gate]"
-        assert_select "select[name='user[user_type]'] option[selected][value=vendor]"
+        assert_select "input[type=tel][name='user[phone]'][inputmode=tel][autocomplete=tel][required][data-photo-capture-target=phone]"
+        assert_select "input[name='user[company]']:not([required])"
+        assert_select "dl.kiosk-profile-summary" do
+          assert_select "dd", text: "Dana"
+          assert_select "dd", text: "Cruz"
+          assert_select "time[datetime='1985-04-20']", text: "Apr 20, 1985"
+          assert_select "dd", text: "Vendor / Contractor"
+        end
+        %w[firstname lastname date_of_birth user_type email license_state].each do |field|
+          assert_select "[name=?]", "user[#{field}]", count: 0
+        end
+        assert_select "[name=license_number]", count: 0
       end
     end
   end
@@ -55,10 +63,55 @@ class LicenseFrameCheckTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "[data-photo-capture-target=flipPrompt]", count: 0
 
-    post kiosk_check_ins_path, params: { scan: { license_number: "NEW999", license_state: "CA" } }
+    post kiosk_check_ins_path, params: {
+      scan: { firstname: "Dana", lastname: "Cruz", date_of_birth: "1985-04-20", license_number: "NEW999", license_state: "CA" }
+    }
     assert_redirected_to new_kiosk_registration_path
     follow_redirect!
     assert_select "[data-photo-capture-target=flipPrompt]", count: 1
+  end
+
+  test "the parent profile only asks for a phone number after the photo step" do
+    AppSetting.set_kiosk_access_code!("frontscan")
+    get new_kiosk_check_in_path(code: "frontscan")
+    post kiosk_check_ins_path, params: {
+      scan: { firstname: "Dana", lastname: "Cruz", date_of_birth: "1985-04-20", visitor_type: "guardian" }
+    }
+    follow_redirect!
+    assert_select ".kiosk-profile-fields" do
+      assert_select "input, select, textarea", count: 1
+      assert_select "input[name='user[phone]'][type=tel][required]"
+      assert_select "dd", text: "Parent / Guardian"
+      assert_select "dd", text: "Cruz"
+      assert_select "time[datetime='1985-04-20']"
+    end
+    assert_select "[name='user[company]'], [name='user[email]']", count: 0
+  end
+
+  test "a phone error only updates the error message so the captured photo stays attached" do
+    AppSetting.set_kiosk_access_code!("frontscan")
+    get new_kiosk_check_in_path(code: "frontscan")
+    post kiosk_check_ins_path, params: {
+      scan: { firstname: "Dana", lastname: "Cruz", date_of_birth: "1985-04-20", visitor_type: "guardian" }
+    }
+    post kiosk_registrations_path, as: :turbo_stream, params: { user: { phone: "" } }
+    assert_response :unprocessable_entity
+    assert_turbo_stream status: :unprocessable_entity, action: "update", target: "profile-phone-error"
+    assert_select "turbo-stream", count: 1
+    assert_select "template", text: /Phone can't be blank/
+  end
+
+  test "an incomplete first scan offers a rescan instead of asking for an uneditable birth date" do
+    AppSetting.set_kiosk_access_code!("frontscan")
+    get new_kiosk_check_in_path(code: "frontscan")
+    post kiosk_check_ins_path, as: :turbo_stream, params: {
+      scan: { firstname: "Dana", lastname: "Cruz", visitor_type: "vendor" }
+    }
+    assert_turbo_stream action: "replace", target: "kiosk-id-scan" do
+      assert_select "a[href=?]", new_kiosk_check_in_path(visitor_type: "vendor")
+      assert_select "form[action=?]", kiosk_registrations_path, count: 0
+      assert_select "[data-controller=photo-capture]", count: 0
+    end
   end
 
   test "a returning visitor goes straight to their visit when the scanner submits through Turbo" do
