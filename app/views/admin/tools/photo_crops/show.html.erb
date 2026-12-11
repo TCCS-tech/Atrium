@@ -8,7 +8,9 @@
     <div>
       <h1 class="h4 fw-bold tccs-navy mb-0">License Photo Cropper Tester</h1>
       <div class="small text-muted">
-        Active adapter: <code><%= @adapter %></code> &middot; Dry-run only (nothing saved to DB).
+        Active adapter: <code><%= @adapter %></code> &middot;
+        Auto-capture: <code><%= LicenseFrameEvaluator.available? ? LicenseFrameEvaluator.adapter_name : "disabled" %></code> &middot;
+        Dry-run only (nothing saved to DB).
       </div>
     </div>
     <%= link_to "Back to Tools", admin_tools_path, class: "btn btn-sm btn-outline-secondary" %>
@@ -50,16 +52,20 @@
     </div>
   <% end %>
 
-  <div class="card border-0 shadow-sm rounded-4 p-4" data-controller="photo-capture" data-photo-capture-auto-start-value="<%= @result.nil? %>">
+  <div class="card border-0 shadow-sm rounded-4 p-4"
+       data-controller="photo-capture"
+       data-photo-capture-auto-start-value="<%= @result.nil? %>"
+       data-photo-capture-auto-capture-url-value="<%= kiosk_license_frame_check_path if LicenseFrameEvaluator.available? %>">
     <%= form_with url: admin_tools_photo_crop_path, method: :post, multipart: true, data: { turbo: false } do |f| %>
       <div class="text-center mb-3">
         <div data-photo-capture-target="viewport" class="kiosk-scanner-viewport kiosk-scanner-viewport-fit mb-2">
           <video data-photo-capture-target="video" autoplay playsinline webkit-playsinline muted></video>
           <div data-photo-capture-target="guide" class="kiosk-scanner-guide"></div>
-          <div class="kiosk-photo-guide-hint" aria-hidden="true">
+          <div data-photo-capture-target="hint" class="kiosk-photo-guide-hint" aria-live="polite">
             Fit entire front of license inside box
           </div>
         </div>
+        <div data-photo-capture-target="autoStatus" class="small font-monospace text-muted mb-2 d-none"></div>
         <canvas data-photo-capture-target="canvas" class="d-none"></canvas>
         <img data-photo-capture-target="preview" class="img-fluid rounded-3 border d-none" style="max-height: 260px;" alt="Captured license preview">
       </div>

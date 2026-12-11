@@ -100,7 +100,9 @@
             </div>
           </div>
 
-          <div class="kiosk-register-section kiosk-photo-panel" data-controller="photo-capture">
+          <div class="kiosk-register-section kiosk-photo-panel"
+               data-controller="photo-capture"
+               data-photo-capture-auto-capture-url-value="<%= kiosk_license_frame_check_path if LicenseFrameEvaluator.available? %>">
             <div class="kiosk-section-heading">
               <span class="kiosk-section-num">2</span>
               <div>
@@ -117,7 +119,7 @@
                 </div>
                 <video data-photo-capture-target="video" autoplay playsinline webkit-playsinline muted></video>
                 <div data-photo-capture-target="guide" class="kiosk-scanner-guide"></div>
-                <div class="kiosk-photo-guide-hint" aria-hidden="true">
+                <div data-photo-capture-target="hint" class="kiosk-photo-guide-hint" aria-live="polite">
                   Fit entire front of license inside box
                 </div>
               </div>

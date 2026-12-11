@@ -26,6 +26,7 @@ Rails.application.routes.draw do
     end
     resources :check_outs, only: %i[new create]
     resources :scan_telemetry, only: %i[create]
+    resource :license_frame_check, only: %i[create]
   end
 
   resources :visits, only: [] do
