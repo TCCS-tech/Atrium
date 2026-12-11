@@ -1217,7 +1217,16 @@ body {
   z-index: 1;
 }
 
-.kiosk-photo-panel .kiosk-scanner-guide {
+[data-photo-capture-target="viewport"].kiosk-scanner-viewport {
+  aspect-ratio: 16 / 10;
+  container-type: size;
+}
+
+.kiosk-scanner-guide[data-photo-capture-target="guide"] {
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(78%, 124cqh);
+  aspect-ratio: 1.586;
   z-index: 2;
   transition: opacity 0.2s ease;
 }
@@ -1229,7 +1238,7 @@ body {
 
 .kiosk-photo-guide-hint {
   position: absolute;
-  top: 0.6rem;
+  top: 1%;
   left: 50%;
   transform: translateX(-50%);
   z-index: 3;
@@ -1242,9 +1251,15 @@ body {
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.01em;
-  white-space: nowrap;
+  width: max-content;
+  text-align: center;
   pointer-events: none;
   transition: opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.kiosk-photo-guide-hint.is-checking {
+  background: #174b84;
+  border-color: #93c5fd;
 }
 
 .kiosk-photo-guide-hint.is-coaching {

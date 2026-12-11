@@ -30,6 +30,14 @@ Visit `http://localhost:3000`. In development, quick sign-in buttons are provide
 
 Copy `.env.example` to `.env` and fill in any live provider keys (`GOOGLE_CLIENT_ID`, `OFFENDERS_IO_API_KEY`, `GEMINI_API_KEY`/`OPENAI_API_KEY`, `TWILIO_*`, `PRINTNODE_*`, `DATABASE_URL`). All external adapters default to safe local `:mock` / `:browser` modes when keys are unset.
 
+### Front ID auto-capture
+
+The kiosk and admin crop tester default to manual capture. Set `AUTO_CAPTURE_ENABLED=true` with `GEMINI_API_KEY` to enable Gemini Decisions. This is independent of the final portrait cropper. For local testing, set `AUTO_CAPTURE_ENABLED=true`, `AUTO_CAPTURE_ADAPTER=mock` and `PHOTO_CROPPER_ADAPTER=mock`. The mock evaluator accepts the first locally qualifying card.
+
+Once the camera opens, the browser checks framing, light, motion and focus locally. When enabled, automatic checks send a cropped JPEG up to 640 pixels wide to Rails and the configured evaluator before registration. The browser keeps up to three recent candidates in memory. It attaches the selected photo (up to 1600 pixels on the long side) to the form. Manual capture stays available throughout. Automatic checks stop after 30 seconds, three consecutive failures or leaving the tab.
+
+Run `node --test test/javascript/*.test.mjs` with Node 24 or later and `just test test/models/license_frame_evaluator_test.rb test/integration/license_frame_check_test.rb`. Use the admin crop tester with sample cards on each target tablet to check focus, tilt, glare, dim lighting and the resulting badge crop.
+
 ## Attachment Storage & Encryption
 
 Visitor badge headshots and front driver's license photos are stored directly in PostgreSQL (`active_storage_db_files` via `active_storage_db`) instead of on a local disk, allowing stateless, zero-downtime deploys on Render with automatic Neon backups.

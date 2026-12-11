@@ -149,6 +149,12 @@
                 <%= kiosk_icon :refresh %>
                 Retake Photo
               </button>
+              <button type="button"
+                      data-photo-capture-target="skipBtn"
+                      data-action="photo-capture#skipPhoto"
+                      class="kiosk-btn kiosk-btn-ghost d-none">
+                Continue without a photo
+              </button>
               <%= f.file_field :license_front_image,
                     accept: "image/*",
                     capture: "environment",

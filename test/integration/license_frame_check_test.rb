@@ -8,7 +8,7 @@ class LicenseFrameCheckTest < ActionDispatch::IntegrationTest
       "AUTO_CAPTURE_ADAPTER" => ENV["AUTO_CAPTURE_ADAPTER"]
     }
     ENV["GEMINI_API_KEY"] = ""
-    ENV["AUTO_CAPTURE_ENABLED"] = nil
+    ENV["AUTO_CAPTURE_ENABLED"] = "true"
     ENV["AUTO_CAPTURE_ADAPTER"] = "mock"
   end
 

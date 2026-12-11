@@ -2,10 +2,12 @@ module Kiosk
   class LicenseFrameChecksController < BaseController
     MAX_FRAME_BYTES = 2.megabytes
 
-    def create
-      # Never emit Set-Cookie on concurrent polling requests (prevents clobbering session/flash)
-      request.session_options[:skip] = true
+    # Concurrent requests must never overwrite kiosk session or flash cookies.
+    before_action { request.session_options[:skip] = true }
+    rate_limit to: 15, within: 10.seconds, by: -> { session.id&.private_id || request.remote_ip },
+      with: -> { render json: { ready: false, error: "rate_limited" }, status: :too_many_requests }
 
+    def create
       unless LicenseFrameEvaluator.available?
         render json: { ready: false, disabled: true, hint: nil, message: nil, scores: {}, duration_ms: 0, error: nil }
         return
@@ -13,7 +15,7 @@ module Kiosk
 
       frame = params[:frame]
       unless valid_frame?(frame)
-        render json: { ready: false, error: "Invalid image frame" }, status: :unprocessable_entity
+        render json: { ready: false, error: "invalid_frame" }, status: :unprocessable_entity
         return
       end
 

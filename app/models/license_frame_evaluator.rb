@@ -12,6 +12,7 @@ class LicenseFrameEvaluator
   THRESHOLDS = {
     "is_front_of_id" => 0.75,
     "fully_in_frame" => 0.65,
+    "large_enough" => 0.65,
     "portrait_clear" => 0.65
   }.freeze
 
@@ -38,15 +39,23 @@ class LicenseFrameEvaluator
     },
     "fully_in_frame" => {
       type: "noul",
-      instructions: "Is the ID card large enough and framed well enough to crop a clean visitor badge portrait? The card does NOT need to fill the whole image or sit flat.",
+      instructions: "Is the entire ID card inside the image?",
       criteria: {
-        true_description: "The ID card is at least roughly one-third of the image width and the entire printed portrait headshot is inside the frame. Hand-holding, visible background, slight angle, or fingers gripping the card border are fine.",
-        false_description: "The ID card is very small/far away, mostly outside the frame, or the printed portrait headshot itself is cut off by the edge of the image."
+        true_description: "All four corners and the complete printed portrait are in the image. Slight tilt or fingers gripping a border are fine.",
+        false_description: "A corner or part of the card extends outside the image, or the printed portrait is clipped."
+      }
+    },
+    "large_enough" => {
+      type: "noul",
+      instructions: "Does the card span at least 55% of the image width?",
+      criteria: {
+        true_description: "The card spans at least 55% of the image width, large enough to crop a badge portrait.",
+        false_description: "No card is present or the card spans less than 55% of the image width."
       }
     },
     "portrait_clear" => {
       type: "noul",
-      instructions: "Is the printed portrait headshot on the ID card recognizable and usable as a visitor badge photo?",
+      instructions: "Is the primary printed portrait on the ID card clear enough to print as a visitor badge photo? Ignore small watermark portraits.",
       criteria: {
         true_description: "The face in the ID portrait is reasonably in focus, recognizable, and not covered by a finger or heavy glare. Fingers holding the card edges/corners away from the face and minor reflections elsewhere on the card are fine.",
         false_description: "The portrait face is severely blurry/unrecognizable, washed out by bright glare across the face, too dark to see features, or covered by a finger/thumb."
@@ -56,12 +65,12 @@ class LicenseFrameEvaluator
       type: "choice",
       instructions: "Choose the single best short instruction for a kiosk visitor holding up their driver's license so we can crop their portrait photo. Hand-held cards with fingers on the edges and visible background are normal and ready as long as the portrait face is clear and in frame.",
       criteria: {
-        "ready" => "Front of ID card is visible (even if hand-held with background or slight tilt), reasonably sized, and the portrait face is completely in frame, recognizable, and unobstructed.",
+        "ready" => "Front of ID card is visible (even if hand-held with background or slight tilt), all four corners are in frame, the card spans at least 55% of the image width, and the portrait face is completely in frame, recognizable, and unobstructed.",
         "show_id" => "No ID card is visible in the frame yet.",
         "flip_to_front" => "The back of the ID card (barcode/magnetic stripe side) is shown instead of the front with the portrait photo.",
         "move_closer" => "The ID card is visible but too small or far away to get a clear portrait crop.",
-        "move_back" => "The ID card is too close and the portrait photo is cut off at the edge.",
-        "center_card" => "The ID card is far off-center so the portrait photo is clipped or nearly out of frame.",
+        "move_back" => "The ID card is too close and part of the card is cut off at the edge.",
+        "center_card" => "The ID card is far off-center so a corner is clipped or nearly out of frame.",
         "hold_still" => "The portrait photo on the ID card is severely motion-blurred or out of focus.",
         "reduce_glare" => "Bright reflection or glare directly across the portrait face makes it unreadable.",
         "uncover_photo" => "A finger, thumb, or object is directly covering the portrait face on the card."
@@ -70,7 +79,7 @@ class LicenseFrameEvaluator
   }.freeze
 
   def self.available?
-    return false if disabled_by_env?
+    return false unless ENV["AUTO_CAPTURE_ENABLED"].to_s.strip.casecmp?("true")
 
     adapter_name == "mock" || (adapter_name == "gemini" && ENV["GEMINI_API_KEY"].present?)
   end
@@ -80,13 +89,6 @@ class LicenseFrameEvaluator
     return "gemini" if ENV["GEMINI_API_KEY"].present?
 
     "disabled"
-  end
-
-  def self.disabled_by_env?
-    raw = ENV["AUTO_CAPTURE_ENABLED"]
-    return false if raw.nil? || raw.strip.empty?
-
-    !ActiveModel::Type::Boolean.new.cast(raw)
   end
 
   def self.evaluate(image_bytes:, content_type: "image/jpeg")
@@ -110,40 +112,26 @@ class LicenseFrameEvaluator
 
     evaluate_with_gemini(image_bytes, content_type, started)
   rescue StandardError => e
-    Rails.logger.warn("[LicenseFrameEvaluator] Decision check failed: #{e.class} #{e.message}")
-    {
-      ready: false,
-      disabled: false,
-      hint: nil,
-      message: nil,
-      scores: {},
-      duration_ms: elapsed_ms(started),
-      error: e.message
-    }
+    # Provider bodies and parsing exceptions can contain image data.
+    Rails.logger.warn("[LicenseFrameEvaluator] Decision check failed (#{e.class})")
+    failure("unavailable", started)
   end
 
   private
 
-  def evaluate_with_gemini(image_bytes, content_type, started)
-    api_key = ENV["GEMINI_API_KEY"]
-    if api_key.blank?
-      return { ready: false, disabled: true, hint: nil, message: nil, scores: {}, duration_ms: 0, error: "Missing GEMINI_API_KEY" }
-    end
+  def failure(code, started)
+    { ready: false, disabled: false, error: code, duration_ms: elapsed_ms(started) }
+  end
 
+  def evaluate_with_gemini(image_bytes, content_type, started)
     payload = build_payload(image_bytes, content_type)
-    response = post_json(URI(API_URL), payload, headers: { "x-goog-api-key" => api_key })
+    response = post_json(URI(API_URL), payload, headers: { "x-goog-api-key" => ENV.fetch("GEMINI_API_KEY") })
 
     if response["error"].present?
-      msg = response.dig("error", "message") || response["error"].to_s
-      return {
-        ready: false,
-        disabled: false,
-        hint: nil,
-        message: nil,
-        scores: {},
-        duration_ms: elapsed_ms(started),
-        error: "Gemini Decisions API: #{msg}"
-      }
+      status = response.dig("error", "code").to_i
+      Rails.logger.warn("[LicenseFrameEvaluator] Decision request failed (HTTP #{status})")
+      permanent = (400..499).cover?(status) && ![ 408, 429 ].include?(status)
+      return failure(permanent ? "configuration_error" : "unavailable", started)
     end
 
     parse_answers(response["answers"], started)
@@ -164,70 +152,38 @@ class LicenseFrameEvaluator
   end
 
   def parse_answers(answers, started)
-    unless answers.is_a?(Hash)
-      return {
-        ready: false,
-        disabled: false,
-        hint: nil,
-        message: nil,
-        scores: {},
-        duration_ms: elapsed_ms(started),
-        error: "Unexpected Gemini Decisions response format"
-      }
+    return failure("invalid_response", started) unless answers.is_a?(Hash)
+
+    scores = {}
+    THRESHOLDS.each_key do |key|
+      answer = answers[key]
+      value = answer["noul"] if answer.is_a?(Hash)
+      return failure("invalid_response", started) unless value.is_a?(Numeric) && value.between?(0, 1)
+
+      scores[key.to_sym] = value
     end
 
-    front_score = extract_noul(answers, "is_front_of_id")
-    frame_score = extract_noul(answers, "fully_in_frame")
-    clear_score = extract_noul(answers, "portrait_clear")
     raw_hint = answers.dig("coaching_hint", "choice").to_s
-
-    scores = {
-      is_front_of_id: front_score,
-      fully_in_frame: frame_score,
-      portrait_clear: clear_score,
-      coaching_hint: raw_hint.presence
-    }
-
-    ready = front_score >= THRESHOLDS["is_front_of_id"] &&
-            frame_score >= THRESHOLDS["fully_in_frame"] &&
-            clear_score >= THRESHOLDS["portrait_clear"]
-
-    hint = if ready
+    scores[:coaching_hint] = raw_hint.presence_in(HINT_MESSAGES.keys)
+    failed = THRESHOLDS.find { |key, threshold| scores.fetch(key.to_sym) < threshold }
+    hint = if failed.nil?
       "ready"
+    elsif raw_hint != "ready" && HINT_MESSAGES.key?(raw_hint)
+      raw_hint
     else
-      resolve_coaching_hint(raw_hint, front_score:, frame_score:, clear_score:)
+      { "is_front_of_id" => "show_id", "fully_in_frame" => "center_card",
+        "large_enough" => "move_closer", "portrait_clear" => "hold_still" }.fetch(failed.first)
     end
 
     {
-      ready: ready,
+      ready: failed.nil?,
       disabled: false,
       hint: hint,
-      message: ready ? "ID detected — capturing..." : HINT_MESSAGES.fetch(hint, HINT_MESSAGES["show_id"]),
+      message: failed.nil? ? "ID detected — capturing..." : HINT_MESSAGES.fetch(hint),
       scores: scores,
       duration_ms: elapsed_ms(started),
       error: nil
     }
-  end
-
-  def extract_noul(answers, key)
-    value = answers.dig(key, "noul")
-    return 0.0 if value.nil?
-
-    value.to_f.round(3)
-  end
-
-  def resolve_coaching_hint(raw_hint, front_score:, frame_score:, clear_score:)
-    return raw_hint if raw_hint.present? && raw_hint != "ready" && HINT_MESSAGES.key?(raw_hint)
-
-    if front_score < THRESHOLDS["is_front_of_id"]
-      "show_id"
-    elsif frame_score < THRESHOLDS["fully_in_frame"]
-      "center_card"
-    elsif clear_score < THRESHOLDS["portrait_clear"]
-      "hold_still"
-    else
-      "show_id"
-    end
   end
 
   def mock_result(started)
@@ -239,6 +195,7 @@ class LicenseFrameEvaluator
       scores: {
         is_front_of_id: 0.96,
         fully_in_frame: 0.94,
+        large_enough: 0.92,
         portrait_clear: 0.95,
         coaching_hint: "ready"
       },
@@ -252,8 +209,9 @@ class LicenseFrameEvaluator
 
     http = Net::HTTP.new(uri.host, uri.port)
     http.use_ssl = true
-    http.open_timeout = 3
-    http.read_timeout = 6
+    http.open_timeout = 1
+    http.write_timeout = 1
+    http.read_timeout = 3
 
     req = Net::HTTP::Post.new(uri.request_uri)
     req["Content-Type"] = "application/json"
@@ -261,6 +219,8 @@ class LicenseFrameEvaluator
     req.body = JSON.generate(payload)
 
     res = http.request(req)
+    return { "error" => { "code" => res.code.to_i } } unless res.is_a?(Net::HTTPSuccess)
+
     JSON.parse(res.body)
   end
 

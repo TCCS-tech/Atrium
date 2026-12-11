@@ -1,29 +1,29 @@
 import { Controller } from "@hotwired/stimulus"
+import { analyzeFrame, evaluationDue, FRAME_HEIGHT, FRAME_WIDTH, meanAbsDiff } from "license_frame"
 
-const SAMPLE_WIDTH = 64
-const SAMPLE_HEIGHT = 40
 const POLL_INTERVAL_MS = 200
 const CAMERA_WARMUP_MS = 500
-const STILLNESS_DIFF_THRESHOLD = 13.0
-const SCENE_CHANGE_DIFF_THRESHOLD = 2.5
-const IDLE_SCENE_CHANGE_THRESHOLD = 6.0
-const MIN_CONTRAST_THRESHOLD = 4.0
-const REQUIRED_STEADY_TICKS = 1
-const RECHECK_INTERVAL_MS = 1000
-const FOCUS_SETTLE_RATIO = 1.2
+const STILLNESS_DIFF_THRESHOLD = 13
+const MIN_SHARPNESS = 45
+const MIN_BRIGHTNESS = 40
+const CANDIDATE_COUNT = 3
+const MAX_CAPTURE_DIMENSION = 1600
 const EVAL_MAX_DIMENSION = 640
-const EVAL_JPEG_QUALITY = 0.80
-const GUIDE_CROP_PAD_RATIO = 0.30
+const GUIDE_CROP_PAD_RATIO = 0.12
 const MAX_CONSECUTIVE_ERRORS = 3
+const REQUEST_TIMEOUT_MS = 5000
+const SCAN_TIMEOUT_MS = 30000
 const READY_FLASH_MS = 220
 
-// Captures the front of a driver's license via tablet/phone camera and attaches it to the file input.
-// When autoCaptureUrl is configured (backed by Gemini Decisions API), runs a lightweight client-side
-// stability gate and asks the server whether the framed card is sharp and ready — then locks in the
-// exact high-resolution frame that passed inspection.
+function jpeg(canvas, quality) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Image encoding failed")), "image/jpeg", quality)
+  })
+}
+
 export default class extends Controller {
   static targets = [
-    "viewport", "video", "guide", "hint", "autoStatus",
+    "viewport", "video", "guide", "hint", "autoStatus", "skipBtn",
     "canvas", "preview", "fileInput", "startBtn", "snapBtn", "retakeBtn"
   ]
 
@@ -33,413 +33,354 @@ export default class extends Controller {
     autoCaptureEnabled: { type: Boolean, default: true }
   }
 
-  connect() {
-    this.stream = null
-    this.starting = false
+  initialize() {
     this.captureSessionId = 0
-    this.pollTimer = null
-    this.commitTimer = null
-    this.abortController = null
-    this.evaluating = false
-    this.committing = false
-    this.previewObjectUrl = null
-    this.defaultHintText = this.hasHintTarget ? this.hintTarget.textContent.trim() : "Fit entire front of license inside box"
-
+    this.candidates = []
     this.boundStop = () => this.stopStream()
+    this.boundVisibility = () => {
+      if (document.hidden && this.pollTimer) this.useManualMode()
+    }
+    this.boundSubmit = event => this.guardSubmission(event)
+  }
+
+  connect() {
+    this.defaultHintText = this.hintTarget.textContent.trim()
+    this.form = this.fileInputTarget.form
+    this.form.addEventListener("submit", this.boundSubmit, true)
     document.addEventListener("turbo:before-cache", this.boundStop)
+    document.addEventListener("visibilitychange", this.boundVisibility)
     window.addEventListener("pagehide", this.boundStop)
 
     if (this.autoStartValue) {
-      requestAnimationFrame(() => this.startCamera({ automatic: true }))
+      this.startFrame = requestAnimationFrame(() => this.startCamera({ automatic: true }))
     }
   }
 
   disconnect() {
+    this.form.removeEventListener("submit", this.boundSubmit, true)
     document.removeEventListener("turbo:before-cache", this.boundStop)
+    document.removeEventListener("visibilitychange", this.boundVisibility)
     window.removeEventListener("pagehide", this.boundStop)
     this.stopStream()
     this.revokePreviewUrl()
   }
 
+  skipPhoto() {
+    this.skipping = true
+    try {
+      this.form.requestSubmit()
+    } finally {
+      this.skipping = false
+    }
+  }
+
+  // Intercept before submit-loading and Turbo serialize the form. Registration
+  // without a photo remains possible through an explicit second submit button.
+  guardSubmission(event) {
+    if (this.fileInputTarget.files.length) return
+    if (!this.committing && this.skipping) {
+      this.stopStream()
+      return
+    }
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    if (this.committing) return
+    if (this.hasSkipBtnTarget) this.skipBtnTarget.classList.remove("d-none")
+    if (this.stream) {
+      this.setGuideState("coaching", "Take a photo or continue without one")
+      this.snapBtnTarget.focus()
+    } else {
+      this.startBtnTarget.focus()
+    }
+  }
+
   async startCamera(eventOrOptions = {}) {
     if (this.starting || this.stream) return
-    const automatic = eventOrOptions?.automatic === true
     this.starting = true
-    this.captureSessionId += 1
-    const sessionId = this.captureSessionId
+    const sessionId = ++this.captureSessionId
+    this.fileInputTarget.value = ""
+    this.revokePreviewUrl()
+    this.previewTarget.removeAttribute("src")
+    this.previewTarget.classList.add("d-none")
+    this.viewportTarget.classList.remove("d-none")
+    this.startBtnTarget.classList.add("d-none")
+    this.retakeBtnTarget.classList.add("d-none")
+    this.snapBtnTarget.classList.remove("d-none")
+    this.snapBtnTarget.disabled = true
+    this.setGuideState("idle", this.defaultHintText)
+    this.updateAutoStatus("")
 
     try {
       const video = this.videoTarget
       video.muted = true
       video.playsInline = true
-      video.autoplay = true
-      video.setAttribute("playsinline", "")
-      video.setAttribute("webkit-playsinline", "")
-      video.setAttribute("muted", "")
-      video.setAttribute("autoplay", "")
-
-      if (this.hasViewportTarget) this.viewportTarget.classList.remove("d-none")
-      this.previewTarget.classList.add("d-none")
-      this.startBtnTarget.classList.add("d-none")
-      this.snapBtnTarget.classList.remove("d-none")
-      this.retakeBtnTarget.classList.add("d-none")
-      this.setGuideState("idle", this.defaultHintText)
-      this.updateAutoStatus("")
-
+      let stream
       try {
-        this.stream = await navigator.mediaDevices.getUserMedia({
+        stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
           audio: false
         })
-      } catch (_) {
-        this.stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "environment" },
-          audio: false
-        })
+      } catch (err) {
+        if (sessionId !== this.captureSessionId || err.name === "NotAllowedError") throw err
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false })
       }
-
       if (sessionId !== this.captureSessionId) {
-        this.stopStream()
+        stream.getTracks().forEach(track => track.stop())
         return
       }
 
-      video.srcObject = this.stream
-      await new Promise((resolve) => {
-        if (video.readyState >= 2) {
-          resolve()
-        } else {
-          video.onloadedmetadata = () => resolve()
-        }
-      })
+      this.stream = stream
+      video.srcObject = stream
       await video.play()
-      await this.applyContinuousFocus(this.stream)
+      if (sessionId !== this.captureSessionId) return
+      this.snapBtnTarget.disabled = false
+      await this.applyContinuousFocus(stream)
 
-      if (sessionId === this.captureSessionId && this.shouldAutoCapture()) {
+      if (sessionId !== this.captureSessionId) return
+      if (!document.hidden && this.autoCaptureEnabledValue && this.autoCaptureUrlValue.trim()) {
         this.startAutoCapture(sessionId)
+      } else {
+        this.setGuideState("idle", "Tap Take Photo when ready")
       }
     } catch (err) {
-      console.error("[PhotoCapture]", err)
+      if (sessionId !== this.captureSessionId) return
       this.stopStream()
       this.startBtnTarget.classList.remove("d-none")
       this.snapBtnTarget.classList.add("d-none")
-      if (!automatic) {
-        this.fileInputTarget.click()
-      }
+      if (!eventOrOptions.automatic) this.fileInputTarget.click()
     } finally {
-      this.starting = false
+      if (sessionId === this.captureSessionId) this.starting = false
     }
   }
 
   async capture() {
-    if (!this.hasVideoTarget || !this.stream) return
-    this.captureSessionId += 1
+    if (!this.stream || this.committing || this.videoTarget.readyState < 2) return
+    const sessionId = ++this.captureSessionId
     this.stopAutoCapture()
+    this.committing = true
+    this.snapBtnTarget.disabled = true
+    this.setGuideState("checking", "Taking photo…")
+    try {
+      const crop = this.currentCrop()
+      if (!crop) throw new Error("Camera unavailable")
+      this.drawCandidate(this.canvasTarget, crop)
+      const blob = await jpeg(this.canvasTarget, 0.88)
+      if (sessionId === this.captureSessionId) this.attachPhoto(blob)
+    } catch (err) {
+      if (sessionId !== this.captureSessionId) return
+      this.committing = false
+      this.snapBtnTarget.disabled = false
+      this.setGuideState("coaching", "Couldn’t save photo. Tap Take Photo to retry.")
+    }
+  }
 
-    const blob = await this.renderCroppedBlob(1000, 0.82)
-    if (!blob) return
-    this.finalizeCapturedBlob(blob)
+  attachPhoto(blob) {
+    const dt = new DataTransfer()
+    dt.items.add(new File([blob], "license_front.jpg", { type: "image/jpeg" }))
+    this.fileInputTarget.files = dt.files
+    this.stopAutoCapture()
+    this.committing = true
+    this.snapBtnTarget.disabled = true
+    this.setGuideState("ready", "ID captured!")
+    this.commitTimer = setTimeout(() => this.previewFile(), READY_FLASH_MS)
   }
 
   previewFile() {
     const file = this.fileInputTarget.files[0]
     if (!file) return
+    this.stopStream()
     this.setPreviewUrl(URL.createObjectURL(file))
     this.previewTarget.classList.remove("d-none")
-    if (this.hasViewportTarget) this.viewportTarget.classList.add("d-none")
-    this.stopStream()
+    this.viewportTarget.classList.add("d-none")
+    this.snapBtnTarget.classList.add("d-none")
+    this.startBtnTarget.classList.add("d-none")
+    this.retakeBtnTarget.classList.remove("d-none")
+    if (this.hasSkipBtnTarget) this.skipBtnTarget.classList.add("d-none")
   }
 
   stopStream() {
-    this.captureSessionId += 1
+    this.captureSessionId++
+    this.starting = false
+    this.committing = false
+    cancelAnimationFrame(this.startFrame)
+    clearTimeout(this.commitTimer)
     this.stopAutoCapture()
-
-    if (this.stream) {
-      this.stream.getTracks().forEach((t) => t.stop())
-      this.stream = null
-    }
+    this.stream?.getTracks().forEach(track => track.stop())
+    this.stream = null
     if (this.hasVideoTarget) {
       this.videoTarget.pause()
       this.videoTarget.srcObject = null
     }
   }
 
-  // --- Hybrid auto-capture loop (local stability gate + Gemini Decisions API) ---
-
-  shouldAutoCapture() {
-    return this.autoCaptureEnabledValue && this.autoCaptureUrlValue.trim().length > 0
-  }
-
   startAutoCapture(sessionId) {
     this.stopAutoCapture()
     this.cameraStartedAt = performance.now()
-    this.prevSample = null
-    this.prevSharpness = 0
-    this.lastEvaluatedSample = null
-    this.lastEvaluatedAt = 0
+    this.lastEvaluatedAt = -Infinity
+    this.retryAt = 0
     this.lastHint = null
     this.evalCount = 0
     this.lastModelStatus = ""
-    this.steadyTicks = 0
     this.consecutiveErrors = 0
-    this.evaluating = false
-    this.committing = false
-
+    this.canvasTarget.width = FRAME_WIDTH
+    this.canvasTarget.height = FRAME_HEIGHT
     this.pollTimer = setInterval(() => {
-      this.autoCaptureTick(sessionId)
+      try {
+        this.autoCaptureTick(sessionId)
+      } catch {
+        // A failed canvas read should leave the ordinary shutter available.
+        this.useManualMode()
+      }
     }, POLL_INTERVAL_MS)
+    this.scanTimer = setTimeout(() => this.useManualMode(), SCAN_TIMEOUT_MS)
   }
 
   stopAutoCapture() {
-    if (this.pollTimer) {
-      clearInterval(this.pollTimer)
-      this.pollTimer = null
-    }
-    if (this.commitTimer) {
-      clearTimeout(this.commitTimer)
-      this.commitTimer = null
-    }
-    if (this.abortController) {
-      this.abortController.abort()
-      this.abortController = null
-    }
-    this.evaluating = false
-    this.committing = false
+    clearInterval(this.pollTimer)
+    clearTimeout(this.scanTimer)
+    this.pollTimer = null
+    this.request?.abort()
+    this.request = null
+    this.clearCandidates()
+    this.prevSample = null
+    this.lastEvaluatedSample = null
+    if (this.hasCanvasTarget) this.canvasTarget.width = 0
+  }
+
+  useManualMode() {
+    this.stopAutoCapture()
+    this.setGuideState("idle", "Tap Take Photo when ready")
+    this.updateAutoStatus("Manual mode")
+  }
+
+  clearCandidates() {
+    for (const candidate of this.candidates) candidate.canvas.width = 0
+    this.candidates.length = 0
+  }
+
+  coach(state, text, detail = text) {
+    this.clearCandidates()
+    this.setGuideState(state, text)
+    this.updateLocalGateStatus(detail)
   }
 
   autoCaptureTick(sessionId) {
-    if (sessionId !== this.captureSessionId || !this.stream || this.evaluating || this.committing) return
-
-    const video = this.videoTarget
-    if (!video.videoWidth || !video.videoHeight || video.readyState < 2) return
-
+    if (sessionId !== this.captureSessionId || !this.stream || this.request || document.hidden) return
     const now = performance.now()
-    if (now - this.cameraStartedAt < CAMERA_WARMUP_MS) return
+    if (now - this.cameraStartedAt < CAMERA_WARMUP_MS || now < this.retryAt) return
+    const crop = this.currentCrop()
+    if (!crop) return
 
-    const sample = this.sampleGuideGrayscale(video)
-    if (!sample) return
-
-    const sharpness = this.sampleSharpness(sample)
-    let motion = 0
-    if (this.prevSample) {
-      motion = this.meanAbsDiff(sample, this.prevSample)
-      this.steadyTicks = motion < STILLNESS_DIFF_THRESHOLD ? this.steadyTicks + 1 : 0
-    } else {
-      this.steadyTicks = 0
-    }
-
-    const focusStillHunting = this.prevSharpness > 0 && sharpness > this.prevSharpness * FOCUS_SETTLE_RATIO
+    const ctx = this.canvasTarget.getContext("2d", { willReadFrequently: true })
+    ctx.drawImage(this.videoTarget, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, FRAME_WIDTH, FRAME_HEIGHT)
+    const { sample, brightness, sharpness, card } = analyzeFrame(ctx.getImageData(0, 0, FRAME_WIDTH, FRAME_HEIGHT).data)
+    const motion = meanAbsDiff(sample, this.prevSample)
     this.prevSample = sample
-    this.prevSharpness = sharpness
 
-    if (this.steadyTicks < REQUIRED_STEADY_TICKS) {
-      this.updateLocalGateStatus(`waiting to steady (motion=${motion.toFixed(1)}/${STILLNESS_DIFF_THRESHOLD})`)
+    if (brightness < MIN_BRIGHTNESS) return this.coach("coaching", "Move into better light")
+    if (!card) return this.coach("idle", "Show the front of your ID")
+    if (Number.isFinite(motion) && motion >= STILLNESS_DIFF_THRESHOLD) {
+      return this.coach("coaching", "Hold still", `motion=${motion.toFixed(1)}`)
+    }
+    if (sharpness < MIN_SHARPNESS) return this.coach("checking", "Focusing…", `sharp=${sharpness.toFixed(1)}`)
+
+    while (this.candidates.length && now - this.candidates[0].time > CANDIDATE_COUNT * POLL_INTERVAL_MS) {
+      this.candidates.shift().canvas.width = 0
+    }
+    const canvas = this.candidates.length === CANDIDATE_COUNT
+      ? this.candidates.shift().canvas : document.createElement("canvas")
+    this.drawCandidate(canvas, crop)
+    this.candidates.push({ canvas, sample, sharpness, time: now })
+
+    // Three consecutive frames give two steady frame-to-frame comparisons.
+    if (this.candidates.length < CANDIDATE_COUNT) {
+      if (!this.lastHint) this.setGuideState("checking", "Hold still")
       return
     }
-    if (focusStillHunting) {
-      this.updateLocalGateStatus(`focusing (sharp=${sharpness.toFixed(1)})`)
-      return
-    }
-    if (this.sampleContrast(sample) < MIN_CONTRAST_THRESHOLD) return
 
-    const sceneDiff = this.lastEvaluatedSample
-      ? this.meanAbsDiff(sample, this.lastEvaluatedSample)
-      : Infinity
-
-    if (this.lastHint === "show_id") {
-      if (sceneDiff < IDLE_SCENE_CHANGE_THRESHOLD) {
-        this.updateLocalGateStatus(`idle — waiting for ID (diff=${sceneDiff.toFixed(1)}/${IDLE_SCENE_CHANGE_THRESHOLD})`)
-        return
-      }
-    } else {
-      const sceneChanged = sceneDiff >= SCENE_CHANGE_DIFF_THRESHOLD
-      const recheckDue = (now - this.lastEvaluatedAt) >= RECHECK_INTERVAL_MS
-      if (!sceneChanged && !recheckDue) return
-    }
-
-    this.evaluateCurrentFrame(sample, sessionId, motion, sharpness)
+    const best = this.candidates.reduce((a, b) => a.sharpness > b.sharpness ? a : b)
+    const sceneDiff = meanAbsDiff(best.sample, this.lastEvaluatedSample)
+    if (!evaluationDue(now - this.lastEvaluatedAt, sceneDiff, this.lastHint === "show_id")) return
+    this.evaluateCandidate(best)
   }
 
-  async evaluateCurrentFrame(sample, sessionId, motion = 0, sharpness = 0) {
-    this.evaluating = true
-    this.lastEvaluatedSample = sample
-    this.lastEvaluatedAt = performance.now()
-
+  async evaluateCandidate(candidate) {
+    const request = new AbortController()
+    this.request = request
+    this.setGuideState("checking", "Checking ID…")
+    this.updateLocalGateStatus(`checking · sharp=${candidate.sharpness.toFixed(1)}`)
+    let timeout
     try {
-      // Capture both the full-resolution candidate and evaluation frame from the exact
-      // same instant so network latency never causes a blurry late capture.
-      const [candidateBlob, thumbBlob] = await Promise.all([
-        this.renderCroppedBlob(1000, 0.85),
-        this.renderCroppedBlob(EVAL_MAX_DIMENSION, EVAL_JPEG_QUALITY)
-      ])
-
-      if (sessionId !== this.captureSessionId || !candidateBlob || !thumbBlob) return
-
-      this.setGuideState("checking")
-      this.updateLocalGateStatus(`checking... (motion=${motion.toFixed(1)}, sharp=${sharpness.toFixed(1)})`)
+      // Both JPEGs come from the same frozen canvas, even on a slow connection.
+      const { canvas, sample } = candidate
+      const thumb = document.createElement("canvas")
+      const factor = Math.min(1, EVAL_MAX_DIMENSION / Math.max(canvas.width, canvas.height))
+      thumb.width = Math.round(canvas.width * factor)
+      thumb.height = Math.round(canvas.height * factor)
+      thumb.getContext("2d").drawImage(canvas, 0, 0, thumb.width, thumb.height)
+      const blobs = Promise.all([jpeg(canvas, 0.88), jpeg(thumb, 0.80)])
+      this.clearCandidates()
+      thumb.width = 0
+      const [photo, frame] = await blobs
+      if (this.request !== request || document.hidden) return
 
       const formData = new FormData()
-      formData.append("frame", thumbBlob, "frame.jpg")
-
-      const controller = new AbortController()
-      this.abortController = controller
-
+      formData.append("frame", frame, "frame.jpg")
       const headers = { Accept: "application/json" }
       const csrfToken = document.querySelector("meta[name='csrf-token']")?.content
       if (csrfToken) headers["X-CSRF-Token"] = csrfToken
 
+      this.lastEvaluatedAt = performance.now()
+      this.lastEvaluatedSample = sample
+      this.evalCount++
+      timeout = setTimeout(() => request.abort(), REQUEST_TIMEOUT_MS)
       const response = await fetch(this.autoCaptureUrlValue, {
-        method: "POST",
-        headers,
-        body: formData,
-        credentials: "same-origin",
-        signal: controller.signal
+        method: "POST", headers, body: formData, credentials: "same-origin", signal: request.signal
       })
-
-      if (sessionId !== this.captureSessionId) return
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`)
+      if (this.request !== request) return
+      if (response.redirected || (response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status))) {
+        return this.useManualMode()
       }
-
+      if (!response.ok) throw new Error("Check unavailable")
       const data = await response.json()
-      if (sessionId !== this.captureSessionId) return
-
-      if (data.disabled) {
-        this.stopAutoCapture()
-        this.setGuideState("idle", this.defaultHintText)
-        this.updateAutoStatus("Auto-capture unavailable (manual mode)")
-        return
-      }
-
-      if (data.error) {
-        throw new Error(data.error)
-      }
+      if (this.request !== request) return
+      if (data.disabled || data.error === "configuration_error") return this.useManualMode()
+      if (data.error || typeof data.ready !== "boolean") throw new Error("Invalid decision")
 
       this.consecutiveErrors = 0
-      this.evalCount += 1
-      this.lastHint = data.hint || null
+      this.lastHint = data.hint
       this.lastModelStatus = this.formatAutoStatus(data)
       this.updateAutoStatus(this.lastModelStatus)
-
       if (data.ready) {
-        this.stopAutoCapture()
-        this.committing = true
-        this.setGuideState("ready", "ID captured!")
-        this.commitTimer = setTimeout(() => {
-          if (sessionId !== this.captureSessionId) return
-          this.finalizeCapturedBlob(candidateBlob)
-        }, READY_FLASH_MS)
+        this.attachPhoto(photo)
       } else {
-        const state = data.hint && data.hint !== "show_id" ? "coaching" : "idle"
-        this.setGuideState(state, data.message || this.defaultHintText)
+        this.setGuideState(data.hint === "show_id" ? "idle" : "coaching", data.message || this.defaultHintText)
       }
     } catch (err) {
-      if (err?.name === "AbortError" || sessionId !== this.captureSessionId) return
-
-      console.warn("[PhotoCapture] Auto-capture check failed:", err)
-      this.consecutiveErrors += 1
-      this.updateAutoStatus(`Check error (${this.consecutiveErrors}/${MAX_CONSECUTIVE_ERRORS}): ${err.message}`)
-
-      if (this.consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
-        this.stopAutoCapture()
-        this.setGuideState("idle", "Tap Take Photo when ready")
-      } else {
-        this.setGuideState("idle")
-      }
+      if (this.request !== request) return
+      if (++this.consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) return this.useManualMode()
+      this.retryAt = performance.now() + 1000 * 2 ** (this.consecutiveErrors - 1)
+      this.setGuideState("coaching", "Retrying… You can tap Take Photo")
+      this.updateAutoStatus(`Check failed (${this.consecutiveErrors}/${MAX_CONSECUTIVE_ERRORS})`)
     } finally {
-      this.abortController = null
-      this.evaluating = false
+      clearTimeout(timeout)
+      if (this.request === request) this.request = null
     }
   }
 
-  // --- Frame rendering, grayscale sampling & UI helpers ---
-
-  renderCroppedBlob(maxDimension, quality) {
+  currentCrop() {
     const video = this.videoTarget
-    const vw = video.videoWidth || 800
-    const vh = video.videoHeight || 600
-    const crop = this.guideCropRect(video, vw, vh)
-
-    const downscale = Math.min(1, maxDimension / Math.max(crop.sw, crop.sh))
-    const outW = Math.max(1, Math.round(crop.sw * downscale))
-    const outH = Math.max(1, Math.round(crop.sh * downscale))
-
-    const canvas = maxDimension >= 1000 ? this.canvasTarget : this.getThumbCanvas()
-    canvas.width = outW
-    canvas.height = outH
-    const ctx = canvas.getContext("2d")
-    ctx.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, outW, outH)
-
-    return new Promise((resolve) => {
-      canvas.toBlob((blob) => resolve(blob), "image/jpeg", quality)
-    })
+    if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) return null
+    return this.guideCropRect(video, video.videoWidth, video.videoHeight)
   }
 
-  finalizeCapturedBlob(blob) {
-    const file = new File([blob], "license_front.jpg", { type: "image/jpeg" })
-    const dt = new DataTransfer()
-    dt.items.add(file)
-    this.fileInputTarget.files = dt.files
-
-    this.setPreviewUrl(URL.createObjectURL(blob))
-    this.previewTarget.classList.remove("d-none")
-    if (this.hasViewportTarget) this.viewportTarget.classList.add("d-none")
-    this.snapBtnTarget.classList.add("d-none")
-    this.retakeBtnTarget.classList.remove("d-none")
-    this.stopStream()
-  }
-
-  sampleGuideGrayscale(video) {
-    const vw = video.videoWidth
-    const vh = video.videoHeight
-    if (!vw || !vh) return null
-
-    const crop = this.guideCropRect(video, vw, vh)
-    const canvas = this.getSampleCanvas()
-    const ctx = canvas.getContext("2d", { willReadFrequently: true })
-    ctx.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, SAMPLE_WIDTH, SAMPLE_HEIGHT)
-
-    const rgba = ctx.getImageData(0, 0, SAMPLE_WIDTH, SAMPLE_HEIGHT).data
-    const gray = new Uint8Array(SAMPLE_WIDTH * SAMPLE_HEIGHT)
-    for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
-      gray[i] = (rgba[p] * 77 + rgba[p + 1] * 150 + rgba[p + 2] * 29) >> 8
-    }
-    return gray
-  }
-
-  meanAbsDiff(a, b) {
-    let sum = 0
-    for (let i = 0; i < a.length; i++) {
-      sum += Math.abs(a[i] - b[i])
-    }
-    return sum / a.length
-  }
-
-  sampleContrast(gray) {
-    let sum = 0
-    for (let i = 0; i < gray.length; i++) sum += gray[i]
-    const mean = sum / gray.length
-
-    let dev = 0
-    for (let i = 0; i < gray.length; i++) dev += Math.abs(gray[i] - mean)
-    return dev / gray.length
-  }
-
-  // Lightweight Sobel/gradient edge energy on the 64x40 grayscale sample to detect focus settling.
-  sampleSharpness(gray) {
-    let sum = 0
-    let count = 0
-    for (let y = 1; y < SAMPLE_HEIGHT - 1; y++) {
-      const row = y * SAMPLE_WIDTH
-      for (let x = 1; x < SAMPLE_WIDTH - 1; x++) {
-        const i = row + x
-        const gx = Math.abs(gray[i + 1] - gray[i - 1])
-        const gy = Math.abs(gray[i + SAMPLE_WIDTH] - gray[i - SAMPLE_WIDTH])
-        sum += gx + gy
-        count += 1
-      }
-    }
-    return count > 0 ? sum / count : 0
+  drawCandidate(canvas, crop) {
+    const scale = Math.min(1, MAX_CAPTURE_DIMENSION / Math.max(crop.sw, crop.sh))
+    const width = Math.round(crop.sw * scale)
+    const height = Math.round(crop.sh * scale)
+    if (canvas.width !== width) canvas.width = width
+    if (canvas.height !== height) canvas.height = height
+    canvas.getContext("2d").drawImage(this.videoTarget, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, width, height)
   }
 
   async applyContinuousFocus(stream) {
@@ -460,43 +401,13 @@ export default class extends Controller {
     this.updateAutoStatus(combined)
   }
 
-  getSampleCanvas() {
-    if (!this.sampleCanvas) {
-      this.sampleCanvas = document.createElement("canvas")
-      this.sampleCanvas.width = SAMPLE_WIDTH
-      this.sampleCanvas.height = SAMPLE_HEIGHT
-    }
-    return this.sampleCanvas
-  }
-
-  getThumbCanvas() {
-    if (!this.thumbCanvas) {
-      this.thumbCanvas = document.createElement("canvas")
-    }
-    return this.thumbCanvas
-  }
-
-  setGuideState(state, hintText = null) {
-    const guide = this.hasGuideTarget ? this.guideTarget : null
-    if (guide) {
-      if (state === "checking") {
-        guide.classList.add("is-checking")
-      } else {
-        guide.classList.remove("is-checking")
-        guide.classList.toggle("is-coaching", state === "coaching")
-        guide.classList.toggle("is-ready", state === "ready")
+  setGuideState(state, text) {
+    for (const target of [this.guideTarget, this.hintTarget]) {
+      for (const name of ["checking", "coaching", "ready"]) {
+        target.classList.toggle(`is-${name}`, state === name)
       }
     }
-
-    if (this.hasHintTarget) {
-      if (hintText !== null) {
-        this.hintTarget.textContent = hintText
-      }
-      if (state !== "checking") {
-        this.hintTarget.classList.toggle("is-coaching", state === "coaching")
-        this.hintTarget.classList.toggle("is-ready", state === "ready")
-      }
-    }
+    if (this.hintTarget.textContent !== text) this.hintTarget.textContent = text
   }
 
   updateAutoStatus(text) {
@@ -507,12 +418,13 @@ export default class extends Controller {
 
   formatAutoStatus(data) {
     const s = data.scores || {}
-    const parts = [`#${this.evalCount}`]
+    const parts = [`#${this.evalCount}`, `${Math.round(performance.now() - this.cameraStartedAt)}ms elapsed`]
     if (typeof s.is_front_of_id === "number") parts.push(`front=${Math.round(s.is_front_of_id * 100)}%`)
     if (typeof s.fully_in_frame === "number") parts.push(`frame=${Math.round(s.fully_in_frame * 100)}%`)
+    if (typeof s.large_enough === "number") parts.push(`size=${Math.round(s.large_enough * 100)}%`)
     if (typeof s.portrait_clear === "number") parts.push(`clear=${Math.round(s.portrait_clear * 100)}%`)
     if (data.hint) parts.push(`hint=${data.hint}`)
-    if (typeof data.duration_ms === "number") parts.push(`${data.duration_ms}ms`)
+    if (typeof data.duration_ms === "number") parts.push(`${data.duration_ms}ms server`)
     return parts.join(" · ")
   }
 
@@ -532,19 +444,9 @@ export default class extends Controller {
   // Maps the on-screen dotted guide rectangle back into native video pixel coordinates,
   // accounting for the video element's CSS object-fit: cover scaling and centering.
   guideCropRect(video, vw, vh) {
-    const guide = this.hasGuideTarget
-      ? this.guideTarget
-      : (this.hasViewportTarget ? this.viewportTarget.querySelector(".kiosk-scanner-guide") : null)
-
-    if (!guide) {
-      return { sx: 0, sy: 0, sw: vw, sh: vh }
-    }
-
     const videoRect = video.getBoundingClientRect()
-    const guideRect = guide.getBoundingClientRect()
-    if (videoRect.width <= 0 || videoRect.height <= 0 || guideRect.width <= 0 || guideRect.height <= 0) {
-      return { sx: 0, sy: 0, sw: vw, sh: vh }
-    }
+    const guideRect = this.guideTarget.getBoundingClientRect()
+    if (!videoRect.width || !videoRect.height || !guideRect.width || !guideRect.height) return null
 
     const scale = Math.max(videoRect.width / vw, videoRect.height / vh)
     const offsetX = (vw * scale - videoRect.width) / 2
@@ -560,8 +462,8 @@ export default class extends Controller {
 
     const sx = Math.max(0, Math.min(vw - 1, Math.round(rawSx)))
     const sy = Math.max(0, Math.min(vh - 1, Math.round(rawSy)))
-    const sw = Math.max(1, Math.min(vw - sx, Math.round(rawSw)))
-    const sh = Math.max(1, Math.min(vh - sy, Math.round(rawSh)))
+    const sw = Math.max(1, Math.min(vw - sx, Math.round(rawSx + rawSw) - sx))
+    const sh = Math.max(1, Math.min(vh - sy, Math.round(rawSy + rawSh) - sy))
 
     return { sx, sy, sw, sh }
   }

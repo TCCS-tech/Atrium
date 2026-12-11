@@ -10,7 +10,7 @@ class LicenseFrameEvaluatorTest < ActiveSupport::TestCase
     }
     ENV["GEMINI_API_KEY"] = "test-gemini-key"
     ENV["GEMINI_DECISION_MODEL"] = nil
-    ENV["AUTO_CAPTURE_ENABLED"] = nil
+    ENV["AUTO_CAPTURE_ENABLED"] = "true"
     ENV["AUTO_CAPTURE_ADAPTER"] = nil
   end
 
@@ -21,10 +21,13 @@ class LicenseFrameEvaluatorTest < ActiveSupport::TestCase
   test "availability respects GEMINI_API_KEY, AUTO_CAPTURE_ENABLED, and mock adapter" do
     assert LicenseFrameEvaluator.available?
 
+    ENV["AUTO_CAPTURE_ENABLED"] = nil
+    assert_not LicenseFrameEvaluator.available?
+
     ENV["AUTO_CAPTURE_ENABLED"] = "false"
     assert_not LicenseFrameEvaluator.available?
 
-    ENV["AUTO_CAPTURE_ENABLED"] = nil
+    ENV["AUTO_CAPTURE_ENABLED"] = "true"
     ENV["GEMINI_API_KEY"] = ""
     assert_not LicenseFrameEvaluator.available?
 
@@ -42,6 +45,7 @@ class LicenseFrameEvaluatorTest < ActiveSupport::TestCase
         "answers" => {
           "is_front_of_id" => { "type" => "noul", "noul" => 0.96, "confidence" => 0.96 },
           "fully_in_frame" => { "type" => "noul", "noul" => 0.91, "confidence" => 0.91 },
+          "large_enough" => { "type" => "noul", "noul" => 0.82 },
           "portrait_clear" => { "type" => "noul", "noul" => 0.88, "confidence" => 0.88 },
           "coaching_hint" => { "type" => "choice", "choice" => "ready", "confidence" => 0.93 }
         }
@@ -59,7 +63,7 @@ class LicenseFrameEvaluatorTest < ActiveSupport::TestCase
     assert_equal "image", captured[:payload][:input][0][:type]
     assert_equal "image/jpeg", captured[:payload][:input][0][:mime_type]
     assert_equal Base64.strict_encode64("fake-jpeg-bytes"), captured[:payload][:input][0][:data]
-    assert_equal %w[is_front_of_id fully_in_frame portrait_clear coaching_hint], captured[:payload][:questions].keys
+    assert_equal %w[is_front_of_id fully_in_frame large_enough portrait_clear coaching_hint], captured[:payload][:questions].keys
 
     assert result[:ready]
     assert_not result[:disabled]
@@ -74,6 +78,7 @@ class LicenseFrameEvaluatorTest < ActiveSupport::TestCase
         "answers" => {
           "is_front_of_id" => { "type" => "noul", "noul" => 0.78 },
           "fully_in_frame" => { "type" => "noul", "noul" => 0.68 },
+          "large_enough" => { "type" => "noul", "noul" => 0.82 },
           "portrait_clear" => { "type" => "noul", "noul" => 0.70 },
           "coaching_hint" => { "type" => "choice", "choice" => "ready" }
         }
@@ -92,6 +97,7 @@ class LicenseFrameEvaluatorTest < ActiveSupport::TestCase
         "answers" => {
           "is_front_of_id" => { "type" => "noul", "noul" => 0.12, "confidence" => 0.88 },
           "fully_in_frame" => { "type" => "noul", "noul" => 0.82, "confidence" => 0.82 },
+          "large_enough" => { "type" => "noul", "noul" => 0.82 },
           "portrait_clear" => { "type" => "noul", "noul" => 0.40, "confidence" => 0.60 },
           "coaching_hint" => { "type" => "choice", "choice" => "flip_to_front", "confidence" => 0.91 }
         }
@@ -111,6 +117,7 @@ class LicenseFrameEvaluatorTest < ActiveSupport::TestCase
         "answers" => {
           "is_front_of_id" => { "type" => "noul", "noul" => 0.91 },
           "fully_in_frame" => { "type" => "noul", "noul" => 0.89 },
+          "large_enough" => { "type" => "noul", "noul" => 0.82 },
           "portrait_clear" => { "type" => "noul", "noul" => 0.55 },
           "coaching_hint" => { "type" => "choice", "choice" => "ready" }
         }
@@ -133,7 +140,37 @@ class LicenseFrameEvaluatorTest < ActiveSupport::TestCase
 
     assert_not result[:ready]
     assert_not result[:disabled]
-    assert_includes result[:error], "Invalid image data"
+    assert_equal "configuration_error", result[:error]
+    assert_not_includes result.to_json, "Invalid image data"
+  end
+
+  test "backs off on transient provider failures" do
+    [ 408, 429, 503 ].each do |status|
+      client = ->(*) { { "error" => { "code" => status } } }
+      result = LicenseFrameEvaluator.new(http_client: client).evaluate(image_bytes: "test")
+      assert_equal "unavailable", result[:error]
+    end
+  end
+
+  test "rejects missing or invalid probabilities instead of coaching on incomplete results" do
+    [ nil, {}, { "noul" => "0.92" }, { "noul" => 1.01 } ].each do |bad_answer|
+      result = evaluate_answers("large_enough" => bad_answer)
+      assert_not result[:ready]
+      assert_equal "invalid_response", result[:error]
+    end
+  end
+
+  test "compares full precision scores before display rounding" do
+    result = evaluate_answers("is_front_of_id" => { "noul" => 0.7496 })
+    assert_not result[:ready]
+    assert_equal "show_id", result[:hint]
+    assert_equal 0.7496, result[:scores][:is_front_of_id]
+  end
+
+  test "a small but otherwise well framed card gets move closer coaching" do
+    result = evaluate_answers("large_enough" => { "noul" => 0.64 })
+    assert_not result[:ready]
+    assert_equal "move_closer", result[:hint]
   end
 
   test "returns disabled when API key is missing and adapter is not mock" do
@@ -143,5 +180,13 @@ class LicenseFrameEvaluatorTest < ActiveSupport::TestCase
 
     assert_not result[:ready]
     assert result[:disabled]
+  end
+
+  private
+
+  def evaluate_answers(overrides)
+    answers = LicenseFrameEvaluator::THRESHOLDS.transform_values { |value| { "noul" => value } }
+    client = ->(*) { { "answers" => answers.merge(overrides) } }
+    LicenseFrameEvaluator.new(http_client: client).evaluate(image_bytes: "test")
   end
 end
