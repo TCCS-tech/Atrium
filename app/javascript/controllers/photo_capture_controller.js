@@ -23,8 +23,8 @@ function jpeg(canvas, quality) {
 
 export default class extends Controller {
   static targets = [
-    "viewport", "video", "guide", "hint", "autoStatus", "skipBtn",
-    "canvas", "preview", "fileInput", "startBtn", "snapBtn", "retakeBtn"
+    "viewport", "video", "guide", "hint", "autoStatus", "skipBtn", "frontHeading", "profileHeading",
+    "canvas", "livePreview", "preview", "fileInput", "startBtn", "snapBtn", "retakeBtn"
   ]
 
   static values = {
@@ -65,7 +65,22 @@ export default class extends Controller {
     this.revokePreviewUrl()
   }
 
+  showProfile() {
+    this.element.classList.remove("is-scanning-front")
+    this.skipBtnTarget.classList.add("d-none")
+    this.profileHeadingTarget.focus()
+  }
+
   skipPhoto() {
+    if (this.committing) return
+    if (this.hasFrontHeadingTarget) {
+      this.stopStream()
+      this.skipping = true
+      this.startBtnTarget.classList.remove("d-none")
+      this.snapBtnTarget.classList.add("d-none")
+      this.showProfile()
+      return
+    }
     this.skipping = true
     try {
       this.form.requestSubmit()
@@ -97,6 +112,12 @@ export default class extends Controller {
   async startCamera(eventOrOptions = {}) {
     if (this.starting || this.stream) return
     this.starting = true
+    this.skipping = false
+    if (this.hasFrontHeadingTarget) {
+      this.element.classList.add("is-scanning-front")
+      this.skipBtnTarget.classList.remove("d-none")
+      this.frontHeadingTarget.focus()
+    }
     const sessionId = ++this.captureSessionId
     this.fileInputTarget.value = ""
     this.revokePreviewUrl()
@@ -114,29 +135,33 @@ export default class extends Controller {
       const video = this.videoTarget
       video.muted = true
       video.playsInline = true
-      let stream
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-          audio: false
-        })
-      } catch (err) {
-        if (sessionId !== this.captureSessionId || err.name === "NotAllowedError") throw err
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false })
-      }
-      if (sessionId !== this.captureSessionId) {
-        stream.getTracks().forEach(track => track.stop())
-        return
+      const handedOff = video.srcObject
+      if (handedOff?.active) {
+        this.stream = handedOff
+        try {
+          await this.playCamera(video)
+        } catch {
+          if (sessionId !== this.captureSessionId) return
+          this.releaseCamera()
+        }
       }
 
-      this.stream = stream
-      video.srcObject = stream
-      await video.play()
       if (sessionId !== this.captureSessionId) return
+      if (!this.stream) {
+        const stream = await this.openCamera(sessionId)
+        if (sessionId !== this.captureSessionId) {
+          stream.getTracks().forEach(track => track.stop())
+          return
+        }
+        this.stream = stream
+        video.srcObject = stream
+        await this.playCamera(video)
+        if (sessionId !== this.captureSessionId) return
+        this.applyContinuousFocus(stream)
+      }
+
+      if (this.hasLivePreviewTarget) this.startLivePreview()
       this.snapBtnTarget.disabled = false
-      await this.applyContinuousFocus(stream)
-
-      if (sessionId !== this.captureSessionId) return
       if (!document.hidden && this.autoCaptureEnabledValue && this.autoCaptureUrlValue.trim()) {
         this.startAutoCapture(sessionId)
       } else {
@@ -151,6 +176,58 @@ export default class extends Controller {
     } finally {
       if (sessionId === this.captureSessionId) this.starting = false
     }
+  }
+
+  async openCamera(sessionId) {
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: false
+      })
+    } catch (err) {
+      if (sessionId !== this.captureSessionId || err.name === "NotAllowedError") throw err
+      return navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false })
+    }
+  }
+
+  async playCamera(video) {
+    // A transferred track can still be live while playback never starts.
+    let timer
+    try {
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Camera playback stalled")), 4000)
+      })
+      await Promise.race([video.play(), timeout])
+      if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+        throw new Error("No camera frame")
+      }
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  startLivePreview() {
+    // Safari can supply frames to drawImage while the video layer stays black
+    // after the Turbo swap. Mirror the uncropped stream with the same CSS cover.
+    const video = this.videoTarget
+    const canvas = this.livePreviewTarget
+    const ctx = canvas.getContext("2d")
+    if (!ctx) return
+    let lastDraw = -Infinity
+    const draw = now => {
+      if (!this.stream) return
+      if (now - lastDraw >= 40 && video.readyState >= 2 && video.videoWidth && video.videoHeight) {
+        const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight))
+        const width = Math.round(video.videoWidth * scale)
+        const height = Math.round(video.videoHeight * scale)
+        if (canvas.width !== width) canvas.width = width
+        if (canvas.height !== height) canvas.height = height
+        ctx.drawImage(video, 0, 0, width, height)
+        lastDraw = now
+      }
+      this.previewFrame = requestAnimationFrame(draw)
+    }
+    draw(performance.now())
   }
 
   async capture() {
@@ -195,7 +272,8 @@ export default class extends Controller {
     this.snapBtnTarget.classList.add("d-none")
     this.startBtnTarget.classList.add("d-none")
     this.retakeBtnTarget.classList.remove("d-none")
-    if (this.hasSkipBtnTarget) this.skipBtnTarget.classList.add("d-none")
+    if (this.hasFrontHeadingTarget) this.showProfile()
+    else if (this.hasSkipBtnTarget) this.skipBtnTarget.classList.add("d-none")
   }
 
   stopStream() {
@@ -205,11 +283,19 @@ export default class extends Controller {
     cancelAnimationFrame(this.startFrame)
     clearTimeout(this.commitTimer)
     this.stopAutoCapture()
-    this.stream?.getTracks().forEach(track => track.stop())
+    this.releaseCamera()
+  }
+
+  releaseCamera() {
+    cancelAnimationFrame(this.previewFrame)
+    if (this.hasLivePreviewTarget) this.livePreviewTarget.width = 0
+    const video = this.hasVideoTarget ? this.videoTarget : null
+    const stream = this.stream || video?.srcObject
+    stream?.getTracks().forEach(track => track.stop())
     this.stream = null
-    if (this.hasVideoTarget) {
-      this.videoTarget.pause()
-      this.videoTarget.srcObject = null
+    if (video) {
+      video.pause()
+      video.srcObject = null
     }
   }
 

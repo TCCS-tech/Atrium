@@ -12,6 +12,7 @@ const hooks = registerHooks({
   }
 })
 const { default: PhotoCapture } = await import("../../app/javascript/controllers/photo_capture_controller.js")
+const { default: BarcodeScanner } = await import("../../app/javascript/controllers/barcode_scanner_controller.js")
 hooks.deregister()
 
 function pixels({ tilt = 0, texture = 0, background = 65, card = true, blur = 0 } = {}) {
@@ -91,6 +92,8 @@ function scanner(t) {
   }
   fake("document", { hidden: false, createElement: canvas, querySelector: () => null })
   fake("cancelAnimationFrame", () => {})
+  fake("requestAnimationFrame", fn => { c.nextFrame = fn; return 1 })
+  fake("window", { removeEventListener() {} })
   fake("DataTransfer", class {
     files = []
     items = { add: file => this.files.push(file) }
@@ -272,4 +275,122 @@ test("the guide crop stays centered in native video pixels and hidden guides can
   assert.ok(crop.sw < 1700 && crop.sh < 1060)
   c.guideTarget.getBoundingClientRect = () => ({ width: 0, height: 0 })
   assert.equal(c.currentCrop(), null)
+})
+
+test("barcode lookup keeps the camera live until a failed lookup releases it for retry", () => {
+  const c = new BarcodeScanner()
+  let stopped = false
+  let submitted = 0
+  c.stream = { active: true, getTracks: () => [{ stop() { stopped = true } }] }
+  c.formTarget = { requestSubmit() { submitted++ } }
+  c.hasLicenseNumberTarget = true
+  c.licenseNumberTarget = {}
+  const scan = () => c.handleBarcode("DLDAQTEST123\nDAJCA", { skipTelemetry: true })
+  scan()
+  scan()
+  assert.equal(submitted, 1)
+  assert.equal(stopped, false)
+  assert.equal(c.licenseNumberTarget.value, "TEST123")
+  c.lookupFinished({ detail: { success: false } })
+  assert.ok(stopped)
+  scan()
+  assert.equal(submitted, 2)
+})
+
+function frontScanner(t) {
+  const c = scanner(t)
+  c.hasFrontHeadingTarget = true
+  c.element = target()
+  c.element.classList.add("is-scanning-front")
+  return c
+}
+
+test("a front capture advances to the profile with the file intact, then retake returns to the guide", async t => {
+  const c = frontScanner(t)
+  globalThis.fetch = () => decision({ ready: true })
+  for (let i = 1; i <= 5; i++) c.tick(i)
+  await flush()
+  t.mock.timers.tick(220)
+  assert.equal(c.element.classList.contains("is-scanning-front"), false)
+  assert.equal(c.fileInputTarget.files.length, 1)
+  assert.equal(c.stream, null)
+  c.startCamera()
+  assert.ok(c.element.classList.contains("is-scanning-front"))
+  assert.equal(c.fileInputTarget.files.length, 0)
+  assert.equal(c.skipBtnTarget.classList.contains("d-none"), false)
+})
+
+test("skipping the front photo reveals the profile without submitting it", t => {
+  const c = frontScanner(t)
+  c.form = { requestSubmit: () => assert.fail("Premature registration") }
+  c.skipPhoto()
+  assert.equal(c.element.classList.contains("is-scanning-front"), false)
+  assert.equal(c.stream, null)
+  const event = new Event("submit", { cancelable: true })
+  c.guardSubmission(event)
+  assert.equal(event.defaultPrevented, false)
+  c.startCamera()
+  assert.equal(c.skipping, false)
+})
+
+test("the front preview draws live frames from the original barcode camera without reopening it", async t => {
+  const c = frontScanner(t)
+  c.stopStream()
+  c.hasLivePreviewTarget = true
+  c.livePreviewTarget = canvas()
+  c.videoTarget.play = async () => {}
+  c.videoTarget.frame = { id: 1 }
+  document.removeEventListener = () => {}
+  document.getElementById = id => id === "kiosk-front-camera" ? c.videoTarget : null
+
+  const barcode = new BarcodeScanner()
+  let stops = 0
+  const stream = { active: true, getTracks: () => [{ stop() { stops++ } }] }
+  barcode.stream = stream
+  barcode.lookingUp = true
+  barcode.hasVideoTarget = true
+  barcode.videoTarget = { srcObject: stream, pause() {} }
+  barcode.disconnect()
+  assert.equal(stops, 0)
+  assert.equal(barcode.videoTarget.srcObject, null)
+  assert.equal(c.videoTarget.srcObject, stream)
+  await c.startCamera({ automatic: true })
+  assert.equal(c.stream, stream)
+  assert.equal(c.livePreviewTarget.frame.id, 1)
+  assert.equal(c.livePreviewTarget.width, 960)
+  c.videoTarget.frame = { id: 2 }
+  c.nextFrame(50)
+  assert.equal(c.livePreviewTarget.frame.id, 2)
+  c.skipPhoto()
+  assert.equal(stops, 1)
+  assert.equal(c.livePreviewTarget.width, 0)
+})
+
+test("a stalled camera handoff falls back to a new stream", async t => {
+  const c = frontScanner(t)
+  c.stopStream()
+  let stopped = false
+  c.videoTarget.srcObject = { active: true, getTracks: () => [{ stop() { stopped = true } }] }
+  const fresh = { getTracks: () => [] }
+  navigator.mediaDevices.getUserMedia = async () => fresh
+  c.videoTarget.play = () => c.videoTarget.srcObject === fresh ? Promise.resolve() : new Promise(() => {})
+  const startup = c.startCamera({ automatic: true })
+  t.mock.timers.tick(4000)
+  await startup
+  assert.ok(stopped)
+  assert.equal(c.stream, fresh)
+  assert.equal(c.snapBtnTarget.disabled, false)
+})
+
+test("a returning visitor releases the barcode camera when there is no front step", t => {
+  scanner(t)
+  document.removeEventListener = () => {}
+  document.getElementById = () => null
+  const barcode = new BarcodeScanner()
+  let stops = 0
+  barcode.stream = { active: true, getTracks: () => [{ stop() { stops++ } }] }
+  barcode.lookingUp = true
+  barcode.disconnect()
+  assert.equal(stops, 1)
+  assert.equal(barcode.stream, null)
 })

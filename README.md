@@ -32,6 +32,8 @@ Copy `.env.example` to `.env` and fill in any live provider keys (`GOOGLE_CLIENT
 
 ### Front ID auto-capture
 
+The sign-in page reads the back barcode locally. Returning visitors go straight to their visit. For a first visit, the scanner switches to the front of the ID on the same page. Capturing or skipping the photo reveals the prefilled registration form. Retaking the photo keeps the visitor’s edits.
+
 The kiosk and admin crop tester default to manual capture. Set `AUTO_CAPTURE_ENABLED=true` with `GEMINI_API_KEY` to enable Gemini Decisions. This is independent of the final portrait cropper. For local testing, set `AUTO_CAPTURE_ENABLED=true`, `AUTO_CAPTURE_ADAPTER=mock` and `PHOTO_CROPPER_ADAPTER=mock`. The mock evaluator accepts the first locally qualifying card.
 
 Once the camera opens, the browser checks framing, light, motion and focus locally. When enabled, automatic checks send a cropped JPEG up to 640 pixels wide to Rails and the configured evaluator before registration. The browser keeps up to three recent candidates in memory. It attaches the selected photo (up to 1600 pixels on the long side) to the form. Manual capture stays available throughout. Automatic checks stop after 30 seconds, three consecutive failures or leaving the tab.

@@ -27,7 +27,14 @@ module Kiosk
         end
       else
         session[:pending_scan] = scan.to_h.merge("location" => locked_location)
-        redirect_to new_kiosk_registration_path
+        respond_to do |format|
+          format.html { redirect_to new_kiosk_registration_path }
+          format.turbo_stream do
+            prepare_registration
+            render turbo_stream: turbo_stream.replace("kiosk-id-scan",
+              template: "kiosk/registrations/new", locals: { front_scan: true })
+          end
+        end
       end
     end
 
@@ -35,14 +42,6 @@ module Kiosk
 
     def scan_params
       params.fetch(:scan, {}).permit(:firstname, :lastname, :date_of_birth, :license_number, :license_state, :location, :visitor_type)
-    end
-
-    def parse_date(value)
-      return nil if value.blank?
-
-      Date.parse(value.to_s)
-    rescue Date::Error
-      nil
     end
   end
 end

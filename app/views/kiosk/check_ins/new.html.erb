@@ -4,7 +4,7 @@
   <meta name="turbo-cache-control" content="no-cache">
 <% end %>
 
-<div data-controller="barcode-scanner kiosk-location"
+<div id="kiosk-id-scan" data-controller="barcode-scanner kiosk-location"
      data-kiosk-location-initial-value="<%= session[:kiosk_location].to_s %>">
   <main class="kiosk-home kiosk-scan kiosk-accent-<%= @visitor_type || "guardian" %>">
     <div class="kiosk-scan-inner">
@@ -42,9 +42,9 @@
           <p class="kiosk-scan-lede">Hold the barcode on the <strong>back</strong> of your driver's license or ID card up to the camera.</p>
 
           <ol class="kiosk-scan-steps">
-            <li><span>1</span>Tap <strong>Start Scanner</strong></li>
+            <li><span>1</span>Turn your ID to the barcode side</li>
             <li><span>2</span>Hold your ID flat, 6–8 inches from the camera</li>
-            <li><span>3</span>Line the barcode up inside the frame — you'll be signed in automatically</li>
+            <li><span>3</span>If this is your first visit, we’ll ask you to flip your ID for a badge photo</li>
           </ol>
         </header>
 
@@ -97,7 +97,7 @@
   </main>
 
   <%# Hidden form auto-submitted when the barcode scanner decodes a driver's license %>
-  <%= form_with url: kiosk_check_ins_path, scope: :scan, method: :post, class: "d-none", data: { turbo: false, barcode_scanner_target: "form" } do |f| %>
+  <%= form_with url: kiosk_check_ins_path, scope: :scan, method: :post, class: "d-none", data: { barcode_scanner_target: "form", action: "turbo:submit-end->barcode-scanner#lookupFinished" } do |f| %>
     <%= f.hidden_field :location, value: session[:kiosk_location].presence || "elementary", data: { kiosk_location_target: "input" } %>
     <%= f.hidden_field :visitor_type, value: @visitor_type if @visitor_type %>
     <%= f.hidden_field :firstname, data: { barcode_scanner_target: "firstname" } %>

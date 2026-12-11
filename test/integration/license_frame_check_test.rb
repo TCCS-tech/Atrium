@@ -16,6 +16,46 @@ class LicenseFrameCheckTest < ActionDispatch::IntegrationTest
     @orig_env.each { |k, v| ENV[k] = v }
   end
 
+  test "a first visit replaces the barcode scanner with front capture on the same form as the profile" do
+    AppSetting.set_kiosk_access_code!("frontscan")
+    get new_kiosk_check_in_path(code: "frontscan", location: "gate", visitor_type: "vendor")
+    assert_response :success
+    assert_select "#kiosk-id-scan form[data-barcode-scanner-target=form]:not([data-turbo=false])"
+    assert_select "[data-controller=photo-capture]", count: 0
+
+    post kiosk_check_ins_path, as: :turbo_stream, params: {
+      scan: { firstname: "Dana", lastname: "Cruz", date_of_birth: "1985-04-20", license_number: "NEW999",
+              license_state: "CA", visitor_type: "vendor", location: "secondary" }
+    }
+    assert_response :success
+    assert_turbo_stream action: "replace", target: "kiosk-id-scan" do
+      assert_select "main.is-scanning-front[data-photo-capture-auto-capture-url-value=?]", kiosk_license_frame_check_path
+      assert_select "h1", text: "Flip your ID"
+      assert_select "video#kiosk-front-camera[data-photo-capture-target=video][playsinline][muted]"
+      assert_select "canvas[data-photo-capture-target=livePreview]"
+      assert_select "form[action=?][enctype='multipart/form-data']", kiosk_registrations_path do
+        assert_select "input[name='user[license_front_image]'][type=file]", count: 1
+        assert_select "input[name='user[firstname]'][value=Dana]"
+        assert_select "input[name='user[date_of_birth]'][value='1985-04-20']"
+        assert_select "input[name=license_number][value=NEW999]"
+        assert_select "input[name=location][value=gate]"
+        assert_select "select[name='user[user_type]'] option[selected][value=vendor]"
+      end
+    end
+  end
+
+  test "a returning visitor goes straight to their visit when the scanner submits through Turbo" do
+    visitor = User.new(firstname: "Dana", lastname: "Cruz", phone: "7605550158", user_type: "guardian")
+    visitor.assign_license!(license_number: "BACK999", state: "CA")
+    visitor.save!
+    post dev_login_path(role: "user")
+
+    post kiosk_check_ins_path, as: :turbo_stream, params: {
+      scan: { license_number: "BACK999", license_state: "CA", location: "gate" }
+    }
+    assert_redirected_to kiosk_visit_path(visitor.reload.active_visit)
+  end
+
   test "requires kiosk access" do
     AppSetting.set_kiosk_access_code!("secret99")
 

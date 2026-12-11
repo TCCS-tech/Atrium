@@ -6,7 +6,11 @@
 
 <% accent_type = @visitor.user_type == "vendor" ? "vendor" : "guardian" %>
 
-<main class="kiosk-home kiosk-register kiosk-accent-<%= accent_type %>">
+<% front_scan = local_assigns.fetch(:front_scan, false) %>
+<% auto_capture = LicenseFrameEvaluator.available? %>
+<main class="kiosk-home kiosk-register kiosk-accent-<%= accent_type %><%= " is-scanning-front" if front_scan %>"
+      data-controller="photo-capture"
+      data-photo-capture-auto-capture-url-value="<%= kiosk_license_frame_check_path if auto_capture %>">
   <div class="kiosk-register-inner">
     <div class="kiosk-scan-topbar">
       <%= link_to kiosk_root_path, class: "kiosk-glass-pill" do %>
@@ -20,11 +24,30 @@
       </span>
     </div>
 
-    <header class="kiosk-register-header">
+    <% if front_scan %>
+      <header class="kiosk-register-header kiosk-front-instructions">
+        <p class="kiosk-home-eyebrow">Barcode scanned &middot; First visit</p>
+        <h1 class="kiosk-scan-title" data-photo-capture-target="frontHeading" tabindex="-1">Flip your ID</h1>
+        <p class="kiosk-scan-lede">
+          Fit the <strong>entire front</strong> inside the dotted box.
+          <% if auto_capture %>
+            Hold still while we check the image and take your badge photo automatically.
+          <% else %>
+            Tap <strong>Take Photo</strong> when ready.
+          <% end %>
+        </p>
+      </header>
+    <% end %>
+
+    <header class="kiosk-register-header kiosk-profile-instructions">
       <p class="kiosk-home-eyebrow">First-Time Visitor Registration</p>
-      <h1 class="kiosk-scan-title">Complete your profile</h1>
+      <h1 class="kiosk-scan-title" data-photo-capture-target="profileHeading" tabindex="-1">Complete your profile</h1>
       <p class="kiosk-scan-lede">
-        Welcome! Confirm your details and capture the front of your ID for your visitor badge.
+        <% if front_scan %>
+          Confirm your details and add your mobile number to sign in.
+        <% else %>
+          Welcome! Confirm your details and capture the front of your ID for your visitor badge.
+        <% end %>
       </p>
     </header>
 
@@ -55,7 +78,7 @@
         <%= f.hidden_field :license_state %>
 
         <div class="kiosk-register-grid">
-          <div class="kiosk-register-section">
+          <div class="kiosk-register-section kiosk-profile-fields">
             <div class="kiosk-section-heading">
               <span class="kiosk-section-num">1</span>
               <div>
@@ -100,9 +123,7 @@
             </div>
           </div>
 
-          <div class="kiosk-register-section kiosk-photo-panel"
-               data-controller="photo-capture"
-               data-photo-capture-auto-capture-url-value="<%= kiosk_license_frame_check_path if LicenseFrameEvaluator.available? %>">
+          <div class="kiosk-register-section kiosk-photo-panel">
             <div class="kiosk-section-heading">
               <span class="kiosk-section-num">2</span>
               <div>
@@ -117,7 +138,11 @@
                   <%= kiosk_icon :camera, stroke_width: 1.5 %>
                   <span>Fit entire front of license</span>
                 </div>
-                <video data-photo-capture-target="video" autoplay playsinline webkit-playsinline muted></video>
+                <%= tag.video id: ("kiosk-front-camera" if front_scan), data: { photo_capture_target: "video" },
+                      autoplay: true, playsinline: true, "webkit-playsinline": true, muted: true %>
+                <% if front_scan %>
+                  <canvas data-photo-capture-target="livePreview" class="kiosk-camera-preview" aria-hidden="true"></canvas>
+                <% end %>
                 <div data-photo-capture-target="guide" class="kiosk-scanner-guide"></div>
                 <div data-photo-capture-target="hint" class="kiosk-photo-guide-hint" aria-live="polite">
                   Fit entire front of license inside box
@@ -152,7 +177,7 @@
               <button type="button"
                       data-photo-capture-target="skipBtn"
                       data-action="photo-capture#skipPhoto"
-                      class="kiosk-btn kiosk-btn-ghost d-none">
+                      class="kiosk-btn kiosk-btn-ghost<%= " d-none" unless front_scan %>">
                 Continue without a photo
               </button>
               <%= f.file_field :license_front_image,

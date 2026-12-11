@@ -17,6 +17,7 @@ export default class extends Controller {
   }
 
   connect() {
+    this.lookingUp = false
     this.scanning = false
     this.stream = null
     this.scanTimer = null
@@ -31,13 +32,24 @@ export default class extends Controller {
     window.addEventListener("pagehide", this.boundStop)
 
     if (this.autoStartValue) {
-      requestAnimationFrame(() => this.start())
+      this.startFrame = requestAnimationFrame(() => this.start())
     }
   }
 
   disconnect() {
     document.removeEventListener("turbo:before-cache", this.boundStop)
     window.removeEventListener("pagehide", this.boundStop)
+    // Turbo has inserted the first-visit form by the time Stimulus disconnects
+    // the barcode scanner. Transfer ownership only to that replacement video.
+    if (this.lookingUp && this.stream?.active) {
+      const nextVideo = document.getElementById("kiosk-front-camera")
+      if (nextVideo && !nextVideo.srcObject) {
+        nextVideo.muted = true
+        nextVideo.playsInline = true
+        nextVideo.srcObject = this.stream
+        this.stream = null
+      }
+    }
     this.stop()
     if (this.worker) {
       this.worker.terminate()
@@ -46,8 +58,9 @@ export default class extends Controller {
   }
 
   async start() {
-    if (this.scanning) return
+    if (this.scanning || this.lookingUp) return
     this.scanning = true
+    const session = this.cameraSession = Symbol()
     this.frameCount = 0
     this.updateStatus("Starting camera...", "info")
     this.toggleButtons(true)
@@ -68,14 +81,15 @@ export default class extends Controller {
             return fn
           })
 
-      await this.startCameraStream()
+      await this.startCameraStream(session)
+      if (session !== this.cameraSession) return
       this.cameraReadyMs = Math.round(performance.now() - this.scanStartedAt)
 
       this.updateStatus("Camera active — initializing barcode decoder...", "info")
       this.renderDiagnostics({ phase: "initializing" })
 
       const readBarcodes = await readerPromise
-      if (!this.scanning) return
+      if (session !== this.cameraSession) return
 
       this.decodeLoopStartedAt = performance.now()
       this.telemetryReported = false
@@ -84,12 +98,13 @@ export default class extends Controller {
       this.lastTransferLabel = null
       this.startCanvasScanLoop(readBarcodes)
     } catch (err) {
+      if (session !== this.cameraSession) return
       console.error("[BarcodeScanner]", err)
       this.reportTelemetry("error", {
         source: "live_camera",
         error_message: `${err.name || "Error"}: ${err.message || err}`
       })
-      this.updateStatus(`Scanner error: ${err.message || err.name}. Try "Scan from Photo" or Manual Entry below.`, "warning")
+      this.updateStatus(`Scanner error: ${err.message || err.name}. Try "Scan from Photo" or sign in by phone.`, "warning")
       this.stop()
     }
   }
@@ -164,7 +179,9 @@ export default class extends Controller {
     }
   }
 
-  stop() {
+  stop({ keepCamera = false } = {}) {
+    this.cameraSession = null
+    if (this.startFrame) cancelAnimationFrame(this.startFrame)
     if (this.scanning && !this.telemetryReported && this.frameCount > 0) {
       this.reportTelemetry("abandoned", { source: "live_camera" })
     }
@@ -187,6 +204,7 @@ export default class extends Controller {
       this.rafHandle = null
     }
 
+    if (keepCamera) return
     if (this.stream) {
       this.stream.getTracks().forEach((track) => track.stop())
       this.stream = null
@@ -201,7 +219,7 @@ export default class extends Controller {
   // Fallback: decode PDF417 from a high-resolution still photo taken with native iOS/Android camera
   async scanPhoto(event) {
     const file = event.target.files?.[0]
-    if (!file) return
+    if (!file || this.lookingUp) return
 
     this.stop()
     this.updateStatus("Analyzing ID barcode photo...", "info")
@@ -234,7 +252,7 @@ export default class extends Controller {
           decoder_mode: "photo/main",
           metadata: { file_size: file.size, file_type: file.type }
         })
-        this.updateStatus("No barcode found in photo. Ensure the entire back barcode is sharp and well-lit, or use Manual Entry.", "warning")
+        this.updateStatus("No barcode found in photo. Ensure the entire back barcode is sharp and well-lit, or sign in by phone.", "warning")
       }
     } catch (err) {
       console.error("[BarcodeScanner:scanPhoto]", err)
@@ -243,7 +261,7 @@ export default class extends Controller {
         duration_ms: Math.round(performance.now() - photoStart),
         error_message: `${err.name || "Error"}: ${err.message || err}`
       })
-      this.updateStatus(`Could not read barcode photo (${err.message || err.name}). Please use Manual Entry.`, "warning")
+      this.updateStatus(`Could not read barcode photo (${err.message || err.name}). Please try again or sign in by phone.`, "warning")
     } finally {
       event.target.value = ""
     }
@@ -271,7 +289,7 @@ export default class extends Controller {
     return this.detectorPromise
   }
 
-  async startCameraStream() {
+  async startCameraStream(session) {
     const video = this.videoTarget
     video.muted = true
     video.playsInline = true
@@ -282,8 +300,9 @@ export default class extends Controller {
     video.setAttribute("autoplay", "")
 
     // 720p is the sweet spot for live PDF417 scanning on iPad/iPhone (fast grab + autofocus)
+    let stream
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: { ideal: "environment" },
           width: { ideal: 1280 },
@@ -291,12 +310,19 @@ export default class extends Controller {
         },
         audio: false
       })
-    } catch (_) {
-      this.stream = await navigator.mediaDevices.getUserMedia({
+    } catch (err) {
+      if (session !== this.cameraSession || err.name === "NotAllowedError") throw err
+      stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: "environment" },
         audio: false
       })
     }
+
+    if (session !== this.cameraSession) {
+      stream.getTracks().forEach(track => track.stop())
+      return
+    }
+    this.stream = stream
 
     // Request continuous autofocus when supported and record camera diagnostics
     const track = this.stream.getVideoTracks()[0]
@@ -306,6 +332,7 @@ export default class extends Controller {
       } catch (_) {}
     }
 
+    if (session !== this.cameraSession) return
     if (track) {
       const settings = track.getSettings?.() || {}
       const caps = track.getCapabilities?.() || {}
@@ -332,6 +359,7 @@ export default class extends Controller {
   }
 
   startCanvasScanLoop(mainThreadReader) {
+    const session = this.cameraSession
     const canvas = document.createElement("canvas")
     const ctx = canvas.getContext("2d", { willReadFrequently: true })
     let fallbackReader = mainThreadReader
@@ -372,7 +400,7 @@ export default class extends Controller {
     }
 
     const onFrame = async () => {
-      if (!this.scanning) return
+      if (session !== this.cameraSession) return
       scheduleNext()
 
       const video = this.videoTarget
@@ -429,6 +457,7 @@ export default class extends Controller {
           matchText = match ? match.text : null
         }
 
+        if (session !== this.cameraSession) return
         this.totalDecodeMs += decodeMs
         this.lastVideoSize = videoSize
         this.lastSharpness = sharpness
@@ -451,6 +480,7 @@ export default class extends Controller {
           return
         }
       } catch (err) {
+        if (session !== this.cameraSession) return
         console.error("[BarcodeScanner:detect]", err)
         this.reportTelemetry("error", {
           source: "live_camera",
@@ -460,7 +490,7 @@ export default class extends Controller {
         this.stop()
         return
       } finally {
-        this.inFlight = false
+        if (session === this.cameraSession) this.inFlight = false
       }
     }
 
@@ -468,6 +498,7 @@ export default class extends Controller {
   }
 
   handleBarcode(rawText, { skipTelemetry = false } = {}) {
+    if (this.lookingUp) return
     const parsed = this.parseAamva(rawText)
     if (!skipTelemetry) {
       this.reportTelemetry("success", {
@@ -478,15 +509,17 @@ export default class extends Controller {
         }
       })
     }
-    this.stop()
+    const valid = Boolean(parsed.firstname || parsed.lastname || parsed.licenseNumber)
+    // Stop decoding now. Keep the camera live until the server chooses the next step.
+    this.stop({ keepCamera: valid && !this.inspectModeValue && this.stream?.active })
 
     if (this.inspectModeValue) {
       this.renderInspection(parsed, rawText)
       return
     }
 
-    if (!parsed.firstname && !parsed.lastname && !parsed.licenseNumber) {
-      this.updateStatus("Barcode detected, but it did not contain standard ID fields. Please use Manual Entry.", "warning")
+    if (!valid) {
+      this.updateStatus("Barcode detected, but it did not contain standard ID fields. Please try again or sign in by phone.", "warning")
       return
     }
 
@@ -497,8 +530,18 @@ export default class extends Controller {
     if (this.hasLicenseStateTarget) this.licenseStateTarget.value = parsed.licenseState || ""
     if (this.hasRawPayloadTarget) this.rawPayloadTarget.value = rawText
 
-    this.updateStatus(`ID scanned: ${parsed.firstname || ""} ${parsed.lastname || ""} — signing in...`, "success")
-    this.formTarget.submit()
+    // Turbo can replace the scanner with the front-photo step for a new visitor.
+    this.lookingUp = true
+    this.toggleButtons(true)
+    this.updateStatus("Barcode scanned. Checking your registration…", "success")
+    this.formTarget.requestSubmit()
+  }
+
+  lookupFinished(event) {
+    if (event.detail.success) return
+    this.lookingUp = false
+    this.stop()
+    this.updateStatus("Couldn’t check your registration. Please scan again.", "warning")
   }
 
   renderInspection(parsed, rawText) {
