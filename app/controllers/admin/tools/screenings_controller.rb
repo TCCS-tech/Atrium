@@ -36,6 +36,13 @@ module Admin
           archived: OnerosterUser.archived.count,
           last_synced_at: OnerosterUser.maximum(:updated_at)
         }
+        @blackbaud_stats = {
+          configured: Blackbaud::Client.new.configured?,
+          connected: AppSetting.blackbaud_connected?,
+          students: BlackbaudStudent.active.count,
+          archived: BlackbaudStudent.archived.count,
+          last_synced_at: BlackbaudStudent.maximum(:updated_at)
+        }
 
         render "admin/tools/show"
       end

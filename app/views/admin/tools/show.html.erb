@@ -272,6 +272,33 @@
     </div>
   </div>
 
+  <!-- Blackbaud SKY API Import -->
+  <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <h2 class="h5 fw-bold tccs-navy mb-0">Blackbaud SKY API Import</h2>
+          <% if !@blackbaud_stats[:configured] %>
+            <span class="badge bg-secondary">Not Configured</span>
+          <% elsif @blackbaud_stats[:connected] %>
+            <span class="badge bg-success">Connected</span>
+          <% else %>
+            <span class="badge bg-warning text-dark">Needs OAuth</span>
+          <% end %>
+        </div>
+        <div class="small text-muted">
+          Active: <strong><%= number_with_delimiter(@blackbaud_stats[:students]) %></strong> students
+          (<%= number_with_delimiter(@blackbaud_stats[:archived]) %> archived)
+          <% if @blackbaud_stats[:last_synced_at] %>
+            &middot; Last sync: <%= @blackbaud_stats[:last_synced_at].strftime("%b %-d, %Y %-I:%M %p %Z") %>
+          <% end %>
+          &middot; Nightly at 2:30 AM PT
+        </div>
+      </div>
+      <%= link_to "Open Blackbaud Import", admin_tools_blackbaud_import_path, class: "btn btn-tccs-primary fw-semibold" %>
+    </div>
+  </div>
+
   <!-- 5. ID Barcode Scanner Tester & License Photo Cropper Tester -->
   <div class="row g-3 mb-4">
     <div class="col-12 col-md-4">

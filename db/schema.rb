@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_005700) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_040500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -63,6 +63,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_005700) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["key"], name: "index_app_settings_on_key", unique: true
+  end
+
+  create_table "blackbaud_students", force: :cascade do |t|
+    t.bigint "bb_id", null: false
+    t.string "firstname", null: false
+    t.string "lastname", null: false
+    t.date "dob"
+    t.string "email", default: "", null: false
+    t.datetime "archived"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "lower((firstname)::text), lower((lastname)::text)", name: "index_blackbaud_students_on_lower_name"
+    t.index ["archived"], name: "index_blackbaud_students_on_archived"
+    t.index ["bb_id"], name: "index_blackbaud_students_on_bb_id", unique: true
   end
 
   create_table "blacklist_entries", force: :cascade do |t|

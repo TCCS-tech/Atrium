@@ -1,0 +1,198 @@
+<% content_for :title, "Blackbaud Import — Atrium Admin Tools" %>
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-cache">
+<% end %>
+
+<div class="container py-4"
+     style="max-width: 920px;"
+     data-controller="blackbaud-import"
+     data-blackbaud-import-status-url-value="<%= admin_tools_blackbaud_import_path(format: :json) %>"
+     data-blackbaud-import-import-url-value="<%= admin_tools_blackbaud_import_path(format: :json) %>"
+     data-blackbaud-import-running-value="<%= @running %>">
+
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+      <h1 class="h3 fw-bold tccs-navy mb-1">Blackbaud SKY API Import</h1>
+      <p class="text-muted small mb-0">
+        Connect to Blackbaud SKY API via OAuth 2.0 and import student records (nightly at 2:30 AM PT or on demand).
+      </p>
+    </div>
+    <%= link_to "Back to Tools", admin_tools_path, class: "btn btn-sm btn-outline-secondary" %>
+  </div>
+
+  <!-- 1. OAuth 2.0 Connection Card -->
+  <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <h2 class="h5 fw-bold tccs-navy mb-0">SKY API OAuth 2.0 Connection</h2>
+          <% if !@client.configured? %>
+            <span class="badge bg-danger">Missing Env Vars</span>
+          <% elsif @connection[:connected] %>
+            <span class="badge bg-success">Connected</span>
+          <% else %>
+            <span class="badge bg-warning text-dark">Not Connected</span>
+          <% end %>
+        </div>
+        <div class="small text-muted">
+          Callback URI: <code><%= @callback_url %></code>
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <%= button_to (@connection[:connected] ? "Reconnect Blackbaud" : "Connect to Blackbaud"),
+              admin_tools_blackbaud_import_authorization_path,
+              method: :post,
+              disabled: !@client.oauth_configured?,
+              form: { data: { turbo: false } },
+              class: "btn btn-sm btn-tccs-primary fw-semibold px-3" %>
+
+        <% if @connection[:connected] %>
+          <%= button_to "Disconnect",
+                admin_tools_blackbaud_import_authorization_path,
+                method: :delete,
+                data: { turbo_confirm: "Disconnect Blackbaud SKY API and clear saved OAuth tokens?" },
+                class: "btn btn-sm btn-outline-danger" %>
+        <% end %>
+      </div>
+    </div>
+
+    <% unless @client.configured? %>
+      <div class="alert alert-warning small mt-3 mb-0">
+        Missing required environment variable(s):
+        <code><%= @client.missing_env_vars.join(", ") %></code>.
+      </div>
+    <% end %>
+
+    <% if @connection[:connected] %>
+      <hr class="my-3">
+      <div class="row g-3 small">
+        <div class="col-12 col-md-4">
+          <div class="text-muted">Environment</div>
+          <div class="fw-semibold">
+            <%= @connection[:environment_name].presence || @connection[:environment_id].presence || "Default" %>
+          </div>
+          <% if @connection[:environment_id].present? && @connection[:environment_name].present? %>
+            <code class="small text-muted"><%= @connection[:environment_id] %></code>
+          <% end %>
+        </div>
+        <div class="col-12 col-md-4">
+          <div class="text-muted">Authorized Account</div>
+          <div class="fw-semibold"><%= @connection[:email].presence || "Authorized" %></div>
+          <% if @connection[:connected_at] %>
+            <div class="text-muted">Connected <%= @connection[:connected_at].strftime("%b %-d, %Y %-I:%M %p %Z") %></div>
+          <% end %>
+        </div>
+        <div class="col-12 col-md-4">
+          <div class="text-muted">Access Token</div>
+          <% if @connection[:expires_at] && !@connection[:token_expired] %>
+            <div class="fw-semibold text-success">Valid</div>
+            <div class="text-muted">Expires <%= @connection[:expires_at].strftime("%b %-d, %-I:%M %p %Z") %></div>
+          <% else %>
+            <div class="fw-semibold text-muted">Will auto-refresh on next run</div>
+            <div class="text-muted">Refresh token saved in App Settings</div>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+  </div>
+
+  <!-- 2. Student Import Card -->
+  <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <h2 class="h5 fw-bold tccs-navy mb-0">Student Import</h2>
+          <% current_status = @running ? "running" : @import_status["status"] %>
+          <% badge_class = case current_status
+             when "running" then "bg-primary"
+             when "completed" then "bg-success"
+             when "failed" then "bg-danger"
+             else "bg-secondary"
+             end %>
+          <span class="badge <%= badge_class %>" data-blackbaud-import-target="statusBadge">
+            <%= current_status == "running" ? "Running..." : current_status.to_s.capitalize %>
+          </span>
+        </div>
+        <div class="small text-muted">
+          Imports active students from <code>/school/v1/users?roles=<%= Blackbaud::ROLES[:student] %></code> page-by-page and archives records no longer returned.
+        </div>
+      </div>
+
+      <%= form_with url: admin_tools_blackbaud_import_path,
+            method: :post,
+            data: { action: "submit->blackbaud-import#startImport" } do %>
+        <button type="submit"
+                class="btn btn-tccs-accent fw-semibold px-3"
+                data-blackbaud-import-target="importButton"
+                <%= "disabled" if !@client.configured? || !@connection[:connected] || @running %>>
+          <%= @running ? "Importing..." : "Import Students Now" %>
+        </button>
+      <% end %>
+    </div>
+
+    <div class="row g-3 mb-3">
+      <div class="col-6 col-md-4">
+        <div class="border rounded-3 p-3 bg-light">
+          <div class="small text-muted">Active Students</div>
+          <div class="h4 fw-bold tccs-navy mb-0" data-blackbaud-import-target="activeCount">
+            <%= number_with_delimiter(@student_stats[:active]) %>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-md-4">
+        <div class="border rounded-3 p-3 bg-light">
+          <div class="small text-muted">Archived Students</div>
+          <div class="h4 fw-bold text-secondary mb-0" data-blackbaud-import-target="archivedCount">
+            <%= number_with_delimiter(@student_stats[:archived]) %>
+          </div>
+        </div>
+      </div>
+      <div class="col-12 col-md-4">
+        <div class="border rounded-3 p-3 bg-light h-100">
+          <div class="small text-muted">Last Synced</div>
+          <div class="fw-semibold tccs-navy mt-1" data-blackbaud-import-target="lastSynced">
+            <%= @student_stats[:last_synced_at]&.strftime("%b %-d, %Y %-I:%M %p %Z") || "Never" %>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="alert alert-danger small py-2 <%= 'd-none' unless @import_status['status'] == 'failed' && @import_status['error'].present? %>"
+         role="alert"
+         data-blackbaud-import-target="errorAlert">
+      <%= @import_status["error"] if @import_status["status"] == "failed" %>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-baseline mb-1">
+      <label for="blackbaud-import-log" class="form-label small fw-semibold tccs-navy mb-0">
+        Import Log &amp; Progress
+      </label>
+      <span class="small text-muted" data-blackbaud-import-target="progressSummary">
+        <% parts = [] %>
+        <% parts << "Pages: #{@import_status['pages_processed']}" if @import_status["pages_processed"].to_i > 0 %>
+        <% parts << "Synced: #{@import_status['upserted_count']}" if @import_status["upserted_count"].to_i > 0 %>
+        <% parts << "Archived: #{@import_status['archived_count']}" if @import_status["archived_count"].to_i > 0 %>
+        <%= parts.join(" · ") %>
+      </span>
+    </div>
+    <textarea id="blackbaud-import-log"
+              readonly
+              rows="14"
+              class="form-control font-monospace small bg-dark text-light"
+              placeholder="Click 'Import Students Now' to view live import progress and logs..."
+              data-blackbaud-import-target="logBox"><%= Array(@import_status["logs"]).join("\n") %></textarea>
+  </div>
+
+  <!-- 3. Configured Roles Reference -->
+  <div class="card border-0 shadow-sm rounded-4 p-4">
+    <h2 class="h6 text-uppercase text-muted fw-semibold mb-3">Configured Blackbaud Roles</h2>
+    <div class="d-flex flex-wrap gap-2 small">
+      <% Blackbaud::ROLE_NAMES.each do |role_id, role_name| %>
+        <span class="badge bg-light text-dark border px-3 py-2">
+          <code><%= role_id %></code> &mdash; <%= role_name %>
+        </span>
+      <% end %>
+    </div>
+  </div>
+</div>

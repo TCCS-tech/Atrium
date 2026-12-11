@@ -5,6 +5,9 @@ production:
   sync_oneroster_users:
     class: SyncOnerosterUsersJob
     schedule: every day at 2am
+  import_blackbaud_students:
+    class: ImportBlackbaudStudentsJob
+    schedule: every day at 2:30am
   prune_scan_telemetry:
     class: PruneScanTelemetryJob
     schedule: every day at 3am
@@ -16,6 +19,9 @@ development:
   sync_oneroster_users:
     class: SyncOnerosterUsersJob
     schedule: every day at 2am
+  import_blackbaud_students:
+    class: ImportBlackbaudStudentsJob
+    schedule: every day at 2:30am
   prune_scan_telemetry:
     class: PruneScanTelemetryJob
     schedule: every day at 3am

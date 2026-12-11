@@ -10,6 +10,8 @@ Rails.application.routes.draw do
   resource :session, only: %i[new destroy]
   get "/access_pending", to: "access_pending#show", as: :access_pending
   match "/api/auth/callback/google", to: "sessions#google_auth", via: %i[get post]
+  get "/api/auth/callback/blackbaud", to: "admin/tools/blackbaud_authorizations#callback", as: :blackbaud_oauth_callback
+  get "/callback", to: "admin/tools/blackbaud_authorizations#callback" if Rails.env.development? || Rails.env.test?
   match "/auth/:provider/callback", to: "sessions#google_auth", via: %i[get post]
   get "/auth/failure", to: "sessions#failure"
   post "/dev_login", to: "sessions#dev_login", as: :dev_login
@@ -51,6 +53,9 @@ Rails.application.routes.draw do
       resource :screening, only: %i[create], module: :tools
       resource :settings, only: %i[update], module: :tools
       resource :oneroster_sync, only: %i[create], module: :tools
+      resource :blackbaud_import, only: %i[show create], module: :tools do
+        resource :authorization, only: %i[create destroy], controller: "blackbaud_authorizations"
+      end
       resources :scan_telemetry, only: %i[index], module: :tools do
         delete :destroy_all, on: :collection
       end
