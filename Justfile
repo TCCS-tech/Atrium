@@ -27,6 +27,10 @@ server:
 oneroster ENDPOINT *PARAMS:
     mise exec -- ruby script/oneroster.rb {{ENDPOINT}} {{PARAMS}}
 
+# Query Blackbaud SKY API (run `just sky auth` first, then e.g. `just sky /school/v1/roles`)
+sky *ARGS:
+    mise exec -- ruby script/sky_api.rb {{ARGS}}
+
 # Run full OneRoster users sync into Postgres (page-by-page)
 oneroster-sync:
     mise exec -- bin/rails runner 'puts Oneroster::Sync.perform!.inspect'
