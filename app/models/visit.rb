@@ -17,6 +17,7 @@ class Visit < ApplicationRecord
 
   scope :on_campus, -> { where(status: "checked_in") }
   scope :pending_alerts, -> { where(status: "pending_review") }
+  scope :alerts, -> { where.not(alert_reason: [ nil, "" ]).or(where(status: "pending_review")) }
   scope :today, -> { where(visits: { created_at: Time.zone.now.all_day }) }
   scope :on_date, ->(date) {
     range = date.in_time_zone.all_day

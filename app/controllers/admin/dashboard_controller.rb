@@ -22,7 +22,7 @@ module Admin
       scope = Visit.includes(:visitor, :checked_out_by, :overridden_by).recent
       scope = case @filter
       when "on_campus" then scope.on_campus
-      when "pending" then scope.pending_alerts
+      when "alerts", "pending" then scope.alerts
       when "all" then @date.present? ? scope.on_date(@date) : scope
       else @date.present? ? scope.on_date(@date) : scope.today
       end

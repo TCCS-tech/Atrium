@@ -5,10 +5,7 @@ module Admin
         @visit = Visit.find(params[:visit_id])
         @visit.override_and_allow!(admin: current_user, note: params[:override_note])
 
-        respond_to do |format|
-          format.turbo_stream { head :ok }
-          format.html { redirect_to admin_root_path, notice: "Alert overridden. #{@visit.visitor.full_name} is now checked in." }
-        end
+        redirect_back_or_to admin_root_path, status: :see_other, notice: "Alert overridden. #{@visit.visitor.full_name} is now checked in."
       end
     end
   end

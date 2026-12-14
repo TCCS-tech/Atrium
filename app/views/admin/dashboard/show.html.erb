@@ -36,7 +36,7 @@
       <% end %>
     </div>
     <div class="col-6 col-md-3">
-      <%= link_to admin_root_path(filter: "pending"), class: "text-decoration-none" do %>
+      <%= link_to admin_root_path(filter: "alerts"), class: "text-decoration-none" do %>
         <div class="card border-0 shadow-sm rounded-3 h-100">
           <div class="card-body">
             <div class="text-muted small text-uppercase fw-semibold">Pending Alerts</div>
@@ -94,8 +94,8 @@
                   class: "nav-link #{@filter == 'today' ? 'active' : ''}" %>
           </li>
           <li class="nav-item">
-            <%= link_to "Alerts", admin_root_path(filter: "pending", q: @query, user_type: @user_type),
-                  class: "nav-link #{@filter == 'pending' ? 'active bg-danger' : ''}" %>
+            <%= link_to "Alerts", admin_root_path(filter: "alerts", q: @query, user_type: @user_type),
+                  class: "nav-link #{%w[alerts pending].include?(@filter) ? 'active bg-danger' : ''}" %>
           </li>
           <li class="nav-item">
             <%= link_to "All History", admin_root_path(filter: "all", q: @query, user_type: @user_type),

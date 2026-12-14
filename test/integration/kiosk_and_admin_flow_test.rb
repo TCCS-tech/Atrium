@@ -170,7 +170,10 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, "Marcus Vance"
 
-    post admin_visit_override_path(visit)
+    post admin_visit_override_path(visit),
+      headers: { "Accept" => "text/vnd.turbo-stream.html, text/html", "Referer" => admin_root_url(filter: "pending") }
+    assert_response :see_other
+    assert_redirected_to admin_root_url(filter: "pending")
     assert visit.reload.checked_in?
     assert visit.overridden?
 
@@ -179,7 +182,10 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
     assert_equal 1, broadcast.recipient_count
     assert_equal "sent", broadcast.status
 
-    post admin_visit_checkout_path(visit)
+    post admin_visit_checkout_path(visit),
+      headers: { "Accept" => "text/vnd.turbo-stream.html, text/html", "Referer" => admin_root_url(filter: "on_campus") }
+    assert_response :see_other
+    assert_redirected_to admin_root_url(filter: "on_campus")
     assert visit.reload.checked_out?
     assert_equal "admin", visit.checkout_method
   end
@@ -515,5 +521,84 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
     assert_equal "Pacific HVAC", created.company
     assert_equal "CA", created.license_state
     assert_not_nil created.license_number_digest
+  end
+
+  test "Alerts tab displays all alerts including overridden and denied with actor name and paginates at 100" do
+    post dev_login_path(role: "admin")
+    admin = User.find_by!(email: "admin@tccs.org")
+
+    normal_visitor = User.create!(firstname: "Clean", lastname: "Visitor")
+    normal_visit = Visit.create!(visitor: normal_visitor, status: "checked_in", checked_in_at: 2.hours.ago)
+
+    pending_visitor = User.create!(firstname: "Pending", lastname: "Alert")
+    pending_visit = Visit.create!(visitor: pending_visitor, status: "pending_review", alert_reason: "blacklist", created_at: 3.hours.ago)
+
+    overridden_visitor = User.create!(firstname: "Allowed", lastname: "Override")
+    overridden_visit = Visit.create!(
+      visitor: overridden_visitor,
+      status: "checked_out",
+      alert_reason: "sex_offender",
+      checked_in_at: 2.days.ago,
+      checked_out_at: 2.days.ago + 1.hour,
+      checkout_method: "admin",
+      overridden_by: admin,
+      overridden_at: 2.days.ago
+    )
+
+    denied_visitor = User.create!(firstname: "Blocked", lastname: "Entry")
+    denied_visit = Visit.create!(
+      visitor: denied_visitor,
+      status: "denied",
+      alert_reason: "both",
+      overridden_by: admin,
+      overridden_at: 1.day.ago,
+      created_at: 1.day.ago
+    )
+
+    get admin_root_path(filter: "alerts")
+    assert_response :success
+
+    assert_select "#admin_row_visit_#{normal_visit.id}", count: 0
+
+    assert_select "#admin_row_visit_#{pending_visit.id}" do
+      assert_select ".badge", text: "Alert: Blocklist"
+    end
+
+    assert_select "#admin_row_visit_#{overridden_visit.id}" do
+      assert_select ".badge", text: "Overridden"
+      assert_select ".badge", text: "Sex offender"
+      assert_select "div", text: "Overridden by #{admin.full_name}"
+    end
+
+    assert_select "#admin_row_visit_#{denied_visit.id}" do
+      assert_select ".badge", text: "Denied"
+      assert_select ".badge", text: "Blocklist & Sex offender"
+      assert_select "div", text: "Denied by #{admin.full_name}"
+    end
+
+    # Verify pagination page size is 100
+    bulk_visitor = User.create!(firstname: "Bulk", lastname: "Alert")
+    now = Time.zone.now
+    Visit.insert_all!(
+      100.times.map do |i|
+        {
+          visitor_id: bulk_visitor.id,
+          status: "denied",
+          alert_reason: "blacklist",
+          overridden_by_id: admin.id,
+          overridden_at: now - (i + 5).days,
+          created_at: now - (i + 5).days,
+          updated_at: now - (i + 5).days
+        }
+      end
+    )
+
+    get admin_root_path(filter: "alerts")
+    assert_response :success
+    assert_select "#admin_visits_list tr", count: 100
+
+    get admin_root_path(filter: "alerts", page: 2)
+    assert_response :success
+    assert_select "#admin_visits_list tr", count: 3
   end
 end

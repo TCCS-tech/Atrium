@@ -57,9 +57,6 @@
     <% case visit.status %>
     <% when "checked_in" %>
       <span class="badge bg-success">On Campus</span>
-      <% if visit.overridden? %>
-        <span class="badge bg-warning text-dark">Override</span>
-      <% end %>
       <% if visit.auto_checkout_at.present? %>
         <div class="small text-muted mt-1">Auto out <%= visit.auto_checkout_at.strftime("%-I:%M %p") %></div>
       <% end %>
@@ -70,6 +67,26 @@
     <% when "denied" %>
       <span class="badge bg-dark">Denied</span>
     <% end %>
+
+    <% if visit.denied? %>
+      <% if visit.flagged? %>
+        <span class="badge bg-danger-subtle text-danger-emphasis border"><%= visit.alert_reason_label %></span>
+      <% end %>
+      <% if visit.overridden_by.present? %>
+        <div class="small text-muted mt-1">Denied by <%= visit.overridden_by.full_name %></div>
+      <% end %>
+    <% elsif visit.overridden? %>
+      <div class="mt-1">
+        <span class="badge bg-warning text-dark">Overridden</span>
+        <% if visit.flagged? %>
+          <span class="badge bg-danger-subtle text-danger-emphasis border"><%= visit.alert_reason_label %></span>
+        <% end %>
+      </div>
+      <% if visit.overridden_by.present? %>
+        <div class="small text-muted mt-1">Overridden by <%= visit.overridden_by.full_name %></div>
+      <% end %>
+    <% end %>
+
     <% if visit.sex_offender_raw_response["status"] == "skipped" %>
       <span class="badge bg-warning-subtle text-dark border mt-1">Offender Check Skipped</span>
     <% end %>
