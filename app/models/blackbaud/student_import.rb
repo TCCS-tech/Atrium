@@ -1,5 +1,6 @@
 class Blackbaud::StudentImport
   STALE_RUN_TIMEOUT = 10.minutes
+  NO_CONTACT_BLACKLIST_NOTE = "Blackbaud Flagged As No Contact".freeze
 
   def self.perform!(client: Blackbaud::Client.new, list_id: Blackbaud::STUDENT_RELATIONS_LIST_ID)
     new(client:, list_id:).perform!
@@ -64,6 +65,7 @@ class Blackbaud::StudentImport
 
     skipped_count = 0
     missing_grad_year_count = 0
+    blacklisted_count = 0
 
     log!("Starting Blackbaud student & relations import (advanced list #{@list_id})...")
 
@@ -76,6 +78,7 @@ class Blackbaud::StudentImport
       students_by_id = {}
       relations_by_id = {}
       links_by_key = {}
+      no_contact_by_name = {}
 
       raw_rows.each do |raw|
         student_row, stats = map_student(raw, sync_started_at)
@@ -91,12 +94,18 @@ class Blackbaud::StudentImport
         if relation_row
           relations_by_id[relation_row[:bb_id]] = relation_row
           links_by_key[[ link_row[:relation_bb_id], link_row[:student_bb_id] ]] = link_row if link_row
+
+          if parse_boolean(raw["Related_NoContact"])
+            name_key = [ relation_row[:firstname].downcase, relation_row[:lastname].downcase ]
+            no_contact_by_name[name_key] = relation_row
+          end
         end
       end
 
       student_rows = students_by_id.values
       relation_rows = relations_by_id.values
       link_rows = links_by_key.values
+      page_blacklisted = 0
 
       ActiveRecord::Base.transaction do
         if student_rows.any?
@@ -125,7 +134,11 @@ class Blackbaud::StudentImport
             record_timestamps: false
           )
         end
+
+        page_blacklisted = sync_no_contact_blacklist(no_contact_by_name.values)
       end
+
+      blacklisted_count += page_blacklisted
 
       @state["upserted_count"] = BlackbaudStudent.active.where("updated_at >= ?", sync_started_at).count
       @state["relations_upserted_count"] = BlackbaudRelation.where("updated_at >= ?", sync_started_at).count
@@ -154,6 +167,7 @@ class Blackbaud::StudentImport
     @state["links_upserted_count"] = BlackbaudStudentRelation.where("updated_at >= ?", sync_started_at).count
     log!("Archived #{archived_count} missing student record(s).")
     log!("Removed #{removed_links_count} stale student-relation link(s).") if removed_links_count > 0
+    log!("Added #{blacklisted_count} no-contact relation(s) to the blocklist.") if blacklisted_count > 0
 
     notes = []
     notes << "#{skipped_count} skipped (missing required student ID/name)" if skipped_count > 0
@@ -181,6 +195,7 @@ class Blackbaud::StudentImport
       links_upserted_count: @state["links_upserted_count"],
       archived_count: archived_count,
       removed_links_count: removed_links_count,
+      blacklisted_count: blacklisted_count,
       pages_processed: @state["pages_processed"],
       rows_processed: @state["rows_processed"],
       skipped_count: skipped_count,
@@ -252,6 +267,31 @@ class Blackbaud::StudentImport
     end
 
     [ relation_row, link_row ]
+  end
+
+  def sync_no_contact_blacklist(relation_rows)
+    added = 0
+
+    relation_rows.each do |relation|
+      firstname = relation[:firstname]
+      lastname = relation[:lastname]
+
+      already_listed = BlacklistEntry.where(
+        "LOWER(firstname) = ? AND LOWER(lastname) = ?",
+        firstname.downcase,
+        lastname.downcase
+      ).exists?
+      next if already_listed
+
+      BlacklistEntry.create!(
+        firstname: firstname,
+        lastname: lastname,
+        notes: NO_CONTACT_BLACKLIST_NOTE
+      )
+      added += 1
+    end
+
+    added
   end
 
   def parse_boolean(value)

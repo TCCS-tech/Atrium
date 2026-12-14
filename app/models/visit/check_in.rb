@@ -11,7 +11,7 @@ class Visit::CheckIn
 
   def perform!
     screening = VisitorScreening.run(@visitor)
-    oneroster_children = lookup_oneroster_children
+    blackbaud_students = lookup_blackbaud_students
 
     if screening.flagged?
       visit = @visitor.visits.create!(
@@ -20,7 +20,7 @@ class Visit::CheckIn
         alert_reason: screening.alert_reason,
         alert_details: screening.alert_details,
         sex_offender_raw_response: screening.sex_offender_raw_response,
-        oneroster_children: oneroster_children
+        blackbaud_students: blackbaud_students
       )
       SecurityAlertNotifier.notify(visit)
       visit
@@ -31,17 +31,17 @@ class Visit::CheckIn
         checked_in_at: Time.zone.now,
         alert_details: screening.alert_details,
         sex_offender_raw_response: screening.sex_offender_raw_response,
-        oneroster_children: oneroster_children
+        blackbaud_students: blackbaud_students
       )
     end
   end
 
   private
 
-  def lookup_oneroster_children
+  def lookup_blackbaud_students
     return nil unless @visitor.guardian?
 
-    OnerosterUser.children_firstnames_for_parent(
+    BlackbaudRelation.active_students_for(
       firstname: @visitor.firstname,
       lastname: @visitor.lastname
     )

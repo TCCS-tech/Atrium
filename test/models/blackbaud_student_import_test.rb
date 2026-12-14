@@ -174,6 +174,14 @@ class BlackbaudStudentImportTest < ActiveSupport::TestCase
     assert_equal "Parent", restricted_link.relationship
     assert_equal true, restricted_link.no_contact
 
+    # No-contact relation is added to the blacklist; non-no-contact relations are not
+    assert_equal 1, result[:blacklisted_count]
+    blacklist_entry = BlacklistEntry.find_by(firstname: "Restricted", lastname: "Relative")
+    assert_not_nil blacklist_entry
+    assert_equal "Blackbaud Flagged As No Contact", blacklist_entry.notes
+    assert_nil BlacklistEntry.find_by(firstname: "Sally", lastname: "Goya")
+    assert_nil BlacklistEntry.find_by(firstname: "Maria", lastname: "Aclan")
+
     # Stale link on Arya removed
     assert_nil BlackbaudStudentRelation.find_by(relation_bb_id: 7777777, student_bb_id: 5888393)
 
@@ -197,6 +205,63 @@ class BlackbaudStudentImportTest < ActiveSupport::TestCase
     assert_equal 1, status["archived_count"]
     assert_equal 2, status["pages_processed"]
     assert status["logs"].any? { |line| line.include?("Import complete") }
+  end
+
+  test "does not duplicate blacklist entries on repeated imports or overwrite existing manual entries" do
+    manual = BlacklistEntry.create!(
+      firstname: "Already",
+      lastname: "Listed",
+      notes: "Court order on file"
+    )
+
+    page_1 = [
+      {
+        "Student_UserID" => "1001",
+        "Student_Firstname" => "Kid",
+        "Student_Lastname" => "One",
+        "Student_GradYear" => "2035",
+        "Related_UserID" => "2001",
+        "Related_User_Firstname" => "Already",
+        "Related_User_Lastname" => "Listed",
+        "Relationship_Related_User" => "Parent",
+        "Related_NoContact" => "True"
+      },
+      {
+        "Student_UserID" => "1002",
+        "Student_Firstname" => "Kid",
+        "Student_Lastname" => "Two",
+        "Student_GradYear" => "2037",
+        "Related_UserID" => "2002",
+        "Related_User_Firstname" => "New",
+        "Related_User_Lastname" => "Restricted",
+        "Relationship_Related_User" => "Parent",
+        "Related_NoContact" => "True"
+      }
+    ]
+    page_2 = [
+      {
+        "Student_UserID" => "1003",
+        "Student_Firstname" => "Kid",
+        "Student_Lastname" => "Three",
+        "Student_GradYear" => "2038",
+        "Related_UserID" => "2002",
+        "Related_User_Firstname" => "New",
+        "Related_User_Lastname" => "Restricted",
+        "Relationship_Related_User" => "Parent",
+        "Related_NoContact" => "True"
+      }
+    ]
+
+    first_result = Blackbaud::StudentImport.perform!(client: FakeClient.new(pages: [ page_1, page_2 ]))
+    assert_equal 1, first_result[:blacklisted_count]
+    assert_equal 1, BlacklistEntry.where(firstname: "New", lastname: "Restricted").count
+    assert_equal "Blackbaud Flagged As No Contact", BlacklistEntry.find_by!(firstname: "New", lastname: "Restricted").notes
+    assert_equal 1, BlacklistEntry.where(firstname: "Already", lastname: "Listed").count
+    assert_equal "Court order on file", manual.reload.notes
+
+    second_result = Blackbaud::StudentImport.perform!(client: FakeClient.new(pages: [ page_1, page_2 ]))
+    assert_equal 0, second_result[:blacklisted_count]
+    assert_equal 1, BlacklistEntry.where(firstname: "New", lastname: "Restricted").count
   end
 
   test "does not archive existing students or remove links if import fails mid-stream" do

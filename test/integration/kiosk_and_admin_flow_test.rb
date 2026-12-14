@@ -262,35 +262,35 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
     OmniAuth.config.test_mode = false
   end
 
-  test "parent sign-in displays OneRoster children or red No child found pill on dashboard" do
-    OnerosterUser.create!(
-      source_id: "usr-p-100",
-      role: "parent",
+  test "guardian sign-in displays Blackbaud students with relationship or red No child found pill on dashboard" do
+    relation = BlackbaudRelation.create!(
+      bb_id: 5891369,
       firstname: "John",
       lastname: "Lynch"
     )
-    OnerosterUser.create!(
-      source_id: "usr-s-101",
-      role: "student",
+    tressa = BlackbaudStudent.create!(
+      bb_id: 5888393,
       firstname: "Tressa",
       lastname: "Lynch",
-      agents: [ "usr-p-100" ]
+      grad_year: 2036
     )
-    OnerosterUser.create!(
-      source_id: "usr-s-102",
-      role: "student",
+    luke = BlackbaudStudent.create!(
+      bb_id: 5888394,
       firstname: "Luke",
       lastname: "Lynch",
-      agents: [ "usr-p-100" ]
+      grad_year: 2034
     )
-    OnerosterUser.create!(
-      source_id: "usr-s-103",
-      role: "student",
+    archived_kid = BlackbaudStudent.create!(
+      bb_id: 5888395,
       firstname: "ArchivedKid",
       lastname: "Lynch",
-      agents: [ "usr-p-100" ],
+      grad_year: 2025,
       archived: 1.day.ago
     )
+
+    BlackbaudStudentRelation.create!(student_bb_id: tressa.bb_id, relation_bb_id: relation.bb_id, relationship: "Parent")
+    BlackbaudStudentRelation.create!(student_bb_id: luke.bb_id, relation_bb_id: relation.bb_id, relationship: "Grandparent")
+    BlackbaudStudentRelation.create!(student_bb_id: archived_kid.bb_id, relation_bb_id: relation.bb_id, relationship: "Parent")
 
     matched_parent = User.create!(firstname: "JOHN", lastname: "LYNCH", user_type: "guardian")
     unmatched_parent = User.create!(firstname: "Mystery", lastname: "Parent", user_type: "guardian")
@@ -300,18 +300,21 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
     unmatched_visit = Visit::CheckIn.perform!(unmatched_parent, location: "elementary")
     vendor_visit = Visit::CheckIn.perform!(vendor, location: "gate")
 
-    assert_equal [ "Luke", "Tressa" ], matched_visit.oneroster_children
-    assert_equal [], unmatched_visit.oneroster_children
-    assert_nil vendor_visit.oneroster_children
+    assert_equal [
+      { "name" => "Luke Lynch", "relationship" => "Grandparent" },
+      { "name" => "Tressa Lynch", "relationship" => "Parent" }
+    ], matched_visit.blackbaud_students
+    assert_equal [], unmatched_visit.blackbaud_students
+    assert_nil vendor_visit.blackbaud_students
 
     post dev_login_path(role: "admin")
     get admin_root_path
     assert_response :success
 
     assert_select "#admin_row_visit_#{matched_visit.id}" do
-      assert_select ".badge", text: "Luke"
-      assert_select ".badge", text: "Tressa"
-      assert_select ".badge", text: "ArchivedKid", count: 0
+      assert_select ".badge", text: "Luke Lynch (Grandparent)"
+      assert_select ".badge", text: "Tressa Lynch (Parent)"
+      assert_select ".badge", text: /ArchivedKid/, count: 0
       assert_select ".badge", text: "No child found", count: 0
     end
 

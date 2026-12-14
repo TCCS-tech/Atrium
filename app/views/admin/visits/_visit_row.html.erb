@@ -22,7 +22,17 @@
     <% if visit.visitor.company.present? %>
       <div class="small text-muted mt-1"><%= visit.visitor.company %></div>
     <% end %>
-    <% if visit.oneroster_children.present? %>
+    <% if visit.blackbaud_students.present? %>
+      <div class="d-flex flex-wrap gap-1 mt-1">
+        <% visit.blackbaud_students.each do |student| %>
+          <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis border"><%= student["name"] %> (<%= student["relationship"] %>)</span>
+        <% end %>
+      </div>
+    <% elsif visit.blackbaud_students == [] %>
+      <div class="mt-1">
+        <span class="badge rounded-pill text-bg-danger">No child found</span>
+      </div>
+    <% elsif visit.oneroster_children.present? %>
       <div class="d-flex flex-wrap gap-1 mt-1">
         <% visit.oneroster_children.each do |child_name| %>
           <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis border"><%= child_name %></span>
