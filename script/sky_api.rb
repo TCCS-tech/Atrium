@@ -15,6 +15,7 @@
 #   just sky auth [--manual]          # Run OAuth 2.0 login flow & save tokens
 #   just sky refresh                  # Refresh access token using saved refresh_token
 #   just sky token                    # Show token status & environment metadata
+#   just sky export <list_id>         # Export an advanced list (paginated & flattened)
 #   just sky /school/v1/roles         # GET a SKY API endpoint
 #   just sky /school/v1/users/extended base_role_ids:14
 #   ALL=1 just sky /school/v1/roles   # Follow next_link pagination automatically
@@ -30,8 +31,8 @@ require "socket"
 require "time"
 require "uri"
 
-CLIENT_ID         = ENV.fetch("BLACKBAUD_CLIENT_ID")
-CLIENT_SECRET     = ENV.fetch("BLACKBAUD_CLIENT_SECRET")
+CLIENT_ID         = ENV["BLACKBAUD_CLIENT_ID"]
+CLIENT_SECRET     = ENV["BLACKBAUD_CLIENT_SECRET"]
 SUBSCRIPTION_KEY  = ENV["BLACKBAUD_SUBSCRIPTION_KEY"]&.strip
 AUTHORIZATION_URL = ENV.fetch("BLACKBAUD_AUTHORIZATION_URL", "https://app.blackbaud.com/oauth/authorize")
 ACCESS_TOKEN_URL  = ENV.fetch("BLACKBAUD_ACCESS_TOKEN_URL", "https://oauth2.sky.blackbaud.com/token")
@@ -42,6 +43,8 @@ SCOPE             = ENV["BLACKBAUD_SCOPE"]
 TOKEN_FILE        = ENV.fetch("BLACKBAUD_TOKEN_FILE", File.expand_path("../tmp/sky_api_tokens.json", __dir__))
 
 def build_authorize_url(state)
+  abort("BLACKBAUD_CLIENT_ID is required.") if CLIENT_ID.nil? || CLIENT_ID.empty?
+
   params = {
     "client_id"     => CLIENT_ID,
     "response_type" => "code",
@@ -57,6 +60,9 @@ def build_authorize_url(state)
 end
 
 def token_request(form_params)
+  abort("BLACKBAUD_CLIENT_ID is required.") if CLIENT_ID.nil? || CLIENT_ID.empty?
+  abort("BLACKBAUD_CLIENT_SECRET is required.") if CLIENT_SECRET.nil? || CLIENT_SECRET.empty?
+
   uri = URI(ACCESS_TOKEN_URL)
   http = Net::HTTP.new(uri.host, uri.port)
   http.use_ssl = (uri.scheme == "https")
@@ -350,224 +356,119 @@ def cmd_request(endpoint, args)
   puts JSON.pretty_generate(result)
 end
 
-EXPORT_JOBS_ENDPOINT = "/afe-edcor/v1/lists/jobs"
-JOB_SUCCESS_STATUSES = %w[completed complete succeeded success done finished].freeze
-JOB_FAILURE_STATUSES = %w[failed error cancelled canceled aborted expired].freeze
+ADVANCED_LIST_ENDPOINT = "/school/v1/lists/advanced"
 
-def coerce_json_value(value)
-  return true if value == "true"
-  return false if value == "false"
-  return value.to_i if value.match?(/\A-?\d+\z/)
+def flatten_list_row(row)
+  return row unless row.is_a?(Hash) && row["columns"].is_a?(Array)
 
-  if value.start_with?("{", "[")
-    begin
-      return JSON.parse(value)
-    rescue JSON::ParserError
-      # fall through to string
+  record = {}
+  row["columns"].each do |col|
+    next unless col.is_a?(Hash)
+
+    name = col["name"]
+    next if name.nil? || name.to_s.empty?
+
+    key = name.to_s
+    value = col["value"]
+    if record.key?(key)
+      record[key] = [ record[key] ] unless record[key].is_a?(Array)
+      record[key] << value
+    else
+      record[key] = value
     end
   end
-
-  value
+  record
 end
 
-def extract_job_id(parsed, response)
-  if parsed.is_a?(Hash)
-    id = parsed["id"] || parsed["job_id"] || parsed["jobId"]
-    return id.to_s unless id.nil? || id.to_s.empty?
-  elsif parsed.is_a?(String) || parsed.is_a?(Integer)
-    return parsed.to_s unless parsed.to_s.empty?
-  end
+def extract_list_rows(parsed)
+  return [] unless parsed.is_a?(Hash)
 
-  location = response["Location"] || response["location"]
-  if location && !location.empty?
-    return location.split("/").last.split("?").first
-  end
+  rows = parsed.dig("results", "rows")
+  return [] unless rows.is_a?(Array)
 
-  nil
+  rows.map { |row| flatten_list_row(row) }
 end
 
-def extract_download_url(parsed)
-  return nil unless parsed.is_a?(Hash)
-
-  keys = %w[sas_uri sasUri download_url downloadUrl file_url fileUrl result_url resultUrl uri url]
-  keys.each do |key|
-    val = parsed[key]
-    return val if val.is_a?(String) && val.start_with?("http://", "https://")
-  end
-
-  %w[result output file data].each do |nested_key|
-    nested = parsed[nested_key]
-    url = extract_download_url(nested) if nested.is_a?(Hash)
-    return url if url
-  end
-
-  nil
-end
-
-def download_url(url, redirects_left: 5)
-  abort("Too many redirects while downloading export result") if redirects_left <= 0
-
-  uri = URI(url)
-  http = Net::HTTP.new(uri.host, uri.port)
-  http.use_ssl = (uri.scheme == "https")
-  http.open_timeout = 15
-  http.read_timeout = 120
-
-  req = Net::HTTP::Get.new(uri.request_uri)
-  # Only attach SKY API auth headers if downloading directly from api.sky.blackbaud.com;
-  # pre-signed SAS URIs (e.g. Azure Blob Storage) reject extra Authorization headers.
-  if uri.host == URI(BASE_URL).host
-    req["Authorization"] = "Bearer #{valid_access_token}"
-    req["Bb-Api-Subscription-Key"] = SUBSCRIPTION_KEY
-  end
-
-  res = http.request(req)
-  if res.is_a?(Net::HTTPRedirection) && res["Location"]
-    return download_url(res["Location"], redirects_left: redirects_left - 1)
-  end
-
-  unless res.is_a?(Net::HTTPSuccess)
-    warn "Download failed (#{res.code}) from #{uri.host}#{uri.path}:"
-    warn res.body.to_s[0, 500]
-    abort("Failed to download export result (#{res.code})")
-  end
-
-  res
-end
-
-def cmd_export_job(args)
-  job_id = nil
+def cmd_export_list(args)
   out_path = ENV["OUT"]
-  body_json = ENV["BODY"]
-  poll_interval = ENV.fetch("POLL_INTERVAL", "2").to_f
-  poll_timeout = ENV.fetch("POLL_TIMEOUT", "300").to_f
-  raw_status = ENV["RAW_STATUS"] == "1"
   positional = []
 
   i = 0
   while i < args.length
     case args[i]
-    when "--job"
-      job_id = args[i + 1]
-      i += 2
     when "--out", "-o"
       out_path = args[i + 1]
+      abort("Missing file path for #{args[i]}") if out_path.nil? || out_path.empty?
       i += 2
-    when "--body"
-      body_json = args[i + 1]
-      i += 2
-    when "--raw-status"
-      raw_status = true
-      i += 1
     else
       positional << args[i]
       i += 1
     end
   end
 
-  if job_id.nil? || job_id.empty?
-    payload = body_json ? JSON.parse(body_json) : {}
-
-    unless positional.empty?
-      first = positional.first
-      if !first.include?(":") && !first.include?("=")
-        payload["list_id"] ||= coerce_json_value(positional.shift)
-      end
-
-      parse_cli_params(positional).each do |k, v|
-        payload[k] = coerce_json_value(v)
-      end
-    end
-
-    if payload.empty?
-      abort("Usage: just sky export <list_id> [key:value ...] [--out file] | just sky export --job <job_id>")
-    end
-
-    uri, res = execute_request("POST", EXPORT_JOBS_ENDPOINT, body: JSON.generate(payload))
-    warn "[Create] POST #{uri} -> #{res.code}"
-
-    unless res.is_a?(Net::HTTPSuccess)
-      warn res.body
-      abort("Failed to create export job (#{res.code})")
-    end
-
-    created = res.body.to_s.strip.empty? ? {} : JSON.parse(res.body)
-    job_id = extract_job_id(created, res)
-    if job_id.nil? || job_id.empty?
-      warn "Could not find job ID in response:"
-      puts JSON.pretty_generate(created)
-      abort("Missing job ID in export job response")
-    end
-
-    warn "Created export job: #{job_id}"
+  list_id = nil
+  if !positional.empty? && !positional.first.include?(":") && !positional.first.include?("=")
+    list_id = positional.shift
   end
 
-  poll_endpoint = "#{EXPORT_JOBS_ENDPOINT}/#{URI.encode_www_form_component(job_id)}"
-  started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-  poll_count = 0
-  job_result = nil
+  params = parse_cli_params(positional)
+  list_id ||= params.delete("list_id")
+
+  if list_id.nil? || list_id.to_s.empty?
+    abort("Usage: just sky export <list_id> [key:value ...] [--out <path>]")
+  end
+
+  requested_page = params.delete("page")
+  single_page = !requested_page.nil?
+  page = single_page ? requested_page.to_i : 1
+  if single_page && (!requested_page.match?(/\A\d+\z/) || page < 1)
+    abort("Invalid page '#{requested_page}'. Expected a positive integer.")
+  end
+
+  page_size_param = params["page_size"]
+  expected_page_size = page_size_param&.match?(/\A\d+\z/) ? page_size_param.to_i : nil
+  if page_size_param && (expected_page_size.nil? || expected_page_size < 1)
+    abort("Invalid page_size '#{page_size_param}'. Expected a positive integer.")
+  end
+
+  endpoint = "#{ADVANCED_LIST_ENDPOINT}/#{URI.encode_www_form_component(list_id.to_s)}"
+  collected = []
 
   loop do
-    poll_count += 1
-    uri, res = execute_request("GET", poll_endpoint)
+    uri, res = execute_request("GET", endpoint, params: params.merge("page" => page.to_s))
+    warn "[Page #{page}] GET #{uri} -> #{res.code}"
+
     unless res.is_a?(Net::HTTPSuccess)
-      warn "[Poll #{poll_count}] GET #{uri} -> #{res.code}"
       warn res.body
-      abort("Failed to poll export job (#{res.code})")
+      if %w[401 403].include?(res.code) && (SUBSCRIPTION_KEY.nil? || SUBSCRIPTION_KEY.empty?)
+        warn "Hint: BLACKBAUD_SUBSCRIPTION_KEY is not set. Most SKY API endpoints require the Bb-Api-Subscription-Key header."
+      end
+      abort("Request failed (#{res.code})")
     end
 
-    job_result = res.body.to_s.strip.empty? ? {} : JSON.parse(res.body)
-    status_raw = job_result.is_a?(Hash) ? (job_result["status"] || job_result["state"] || job_result["job_status"]) : nil
-    status = status_raw.to_s.strip.downcase
-    warn "[Poll #{poll_count}] GET #{uri} -> #{res.code} | status: #{status_raw || '(none)'}"
+    parsed = res.body.to_s.strip.empty? ? {} : JSON.parse(res.body)
+    rows = extract_list_rows(parsed)
+    break if rows.empty?
 
-    if JOB_FAILURE_STATUSES.include?(status)
-      warn JSON.pretty_generate(job_result)
-      abort("Export job #{job_id} ended with status: #{status_raw}")
-    end
+    collected.concat(rows)
+    warn "  Collected #{rows.size} row(s) on page #{page} (total: #{collected.size})..."
 
-    break if JOB_SUCCESS_STATUSES.include?(status) || !extract_download_url(job_result).nil?
-    break if status.empty? && res.code == "200"
+    break if single_page
+    break if expected_page_size && rows.size < expected_page_size
 
-    elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at
-    if elapsed >= poll_timeout
-      warn JSON.pretty_generate(job_result)
-      abort("Timed out after #{poll_timeout.to_i}s waiting for export job #{job_id} (last status: #{status_raw})")
-    end
-
-    sleep(poll_interval)
+    page += 1
   end
 
-  elapsed = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at).round(2)
-  warn "Export job #{job_id} ready in #{elapsed}s (#{poll_count} poll(s))."
+  output = JSON.pretty_generate(
+    "count"   => collected.size,
+    "results" => collected
+  )
 
-  download_uri = raw_status ? nil : extract_download_url(job_result)
-  if download_uri
-    warn "Downloading results from #{URI(download_uri).host}..."
-    download_res = download_url(download_uri)
-    content = download_res.body.to_s
-
-    if out_path && !out_path.empty?
-      FileUtils.mkdir_p(File.dirname(out_path))
-      File.binwrite(out_path, content)
-      warn "Saved #{content.bytesize} bytes to #{out_path}"
-      puts JSON.pretty_generate(job_result)
-    elsif download_res["Content-Type"].to_s.include?("json") || content.lstrip.start_with?("{", "[")
-      begin
-        puts JSON.pretty_generate(JSON.parse(content))
-      rescue JSON::ParserError
-        $stdout.write(content)
-      end
-    else
-      $stdout.write(content)
-    end
+  if out_path && !out_path.empty?
+    FileUtils.mkdir_p(File.dirname(out_path))
+    File.write(out_path, "#{output}\n")
+    warn "Saved #{collected.size} row(s) (#{output.bytesize} bytes) to #{out_path}"
   else
-    output = JSON.pretty_generate(job_result)
-    if out_path && !out_path.empty?
-      FileUtils.mkdir_p(File.dirname(out_path))
-      File.write(out_path, "#{output}\n")
-      warn "Saved #{output.bytesize} bytes to #{out_path}"
-    end
     puts output
   end
 end
@@ -581,16 +482,13 @@ if __FILE__ == $PROGRAM_NAME
         just sky auth [--manual]                  Authenticate via OAuth 2.0 and save tokens
         just sky refresh                          Refresh the saved access token
         just sky token                            Inspect saved token metadata & expiry
-        just sky export <list_id> [key:value ...] Create a list export job, wait, and download results
-        just sky export --job <job_id>            Poll an existing export job and download results
+        just sky export <list_id> [key:value ...] Export an advanced list (paginates & flattens rows/columns)
         just sky <endpoint> [key:value ...]       Call a SKY API endpoint (e.g. /school/v1/roles)
 
       Export options:
-        --out <path>                  Save downloaded results to a file
-        --body '<json>'               Send a custom JSON payload to POST /afe-edcor/v1/lists/jobs
-        --raw-status                  Print completed job status JSON without downloading sas_uri
-        POLL_INTERVAL=2               Seconds between status polls (default: 2)
-        POLL_TIMEOUT=300              Max seconds to wait for job completion (default: 300)
+        --out <path>, -o <path>       Save exported JSON to a file (or set OUT=<path>)
+        page:<n>                      Fetch only page <n> (default: fetch all pages)
+        page_size:<n>                 Number of rows per page (optional)
 
       Environment variables:
         BLACKBAUD_CLIENT_ID           (required)
@@ -613,7 +511,7 @@ if __FILE__ == $PROGRAM_NAME
   when "token"
     print_token_summary(load_tokens)
   when "export"
-    cmd_export_job(ARGV)
+    cmd_export_list(ARGV)
   else
     cmd_request(command, ARGV)
   end
