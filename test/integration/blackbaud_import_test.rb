@@ -44,12 +44,15 @@ class BlackbaudImportTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, "SKY API OAuth 2.0 Connection"
     assert_includes response.body, "Import Students Now"
+    assert_includes response.body, "/school/v1/lists/advanced/85356"
 
     get admin_tools_blackbaud_import_path(format: :json)
     assert_response :success
     json = JSON.parse(response.body)
     assert_equal "idle", json["status"]
     assert_equal false, json["running"]
+    assert_equal 0, json["relations_count"]
+    assert_equal 0, json["links_count"]
   end
 
   test "OAuth authorization redirects to Blackbaud and callback validates state and stores tokens" do

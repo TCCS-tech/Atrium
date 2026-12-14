@@ -176,7 +176,10 @@ class AppSetting < ApplicationRecord
       "finished_at" => nil,
       "updated_at" => nil,
       "pages_processed" => 0,
+      "rows_processed" => 0,
       "upserted_count" => 0,
+      "relations_upserted_count" => 0,
+      "links_upserted_count" => 0,
       "archived_count" => 0,
       "error" => nil,
       "logs" => []
@@ -188,7 +191,10 @@ class AppSetting < ApplicationRecord
       "finished_at" => nil,
       "updated_at" => nil,
       "pages_processed" => 0,
+      "rows_processed" => 0,
       "upserted_count" => 0,
+      "relations_upserted_count" => 0,
+      "links_upserted_count" => 0,
       "archived_count" => 0,
       "error" => nil,
       "logs" => []

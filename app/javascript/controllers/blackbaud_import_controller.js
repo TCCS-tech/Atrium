@@ -7,6 +7,7 @@ export default class extends Controller {
     "statusBadge",
     "progressSummary",
     "activeCount",
+    "relationsCount",
     "archivedCount",
     "lastSynced",
     "errorAlert"
@@ -105,6 +106,10 @@ export default class extends Controller {
       this.activeCountTarget.textContent = data.students_active.toLocaleString()
     }
 
+    if (this.hasRelationsCountTarget && typeof data.relations_count === "number") {
+      this.relationsCountTarget.textContent = data.relations_count.toLocaleString()
+    }
+
     if (this.hasArchivedCountTarget && typeof data.students_archived === "number") {
       this.archivedCountTarget.textContent = data.students_archived.toLocaleString()
     }
@@ -120,7 +125,8 @@ export default class extends Controller {
     if (this.hasProgressSummaryTarget) {
       const parts = []
       if (data.pages_processed > 0) parts.push(`Pages: ${data.pages_processed}`)
-      if (data.upserted_count > 0) parts.push(`Synced: ${data.upserted_count}`)
+      if (data.upserted_count > 0) parts.push(`Students: ${data.upserted_count}`)
+      if (data.relations_upserted_count > 0) parts.push(`Relations: ${data.relations_upserted_count}`)
       if (data.archived_count > 0) parts.push(`Archived: ${data.archived_count}`)
       this.progressSummaryTarget.textContent = parts.join(" · ")
     }

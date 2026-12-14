@@ -1,4 +1,6 @@
 module Blackbaud
+  STUDENT_RELATIONS_LIST_ID = 85356
+
   ROLES = {
     student:     91449,
     friend:      91463,

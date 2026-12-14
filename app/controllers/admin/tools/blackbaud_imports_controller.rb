@@ -57,6 +57,8 @@ module Admin
         {
           active: BlackbaudStudent.active.count,
           archived: BlackbaudStudent.archived.count,
+          relations: BlackbaudRelation.count,
+          links: BlackbaudStudentRelation.count,
           last_synced_at: BlackbaudStudent.maximum(:updated_at)
         }
       end
@@ -67,12 +69,17 @@ module Admin
           running: @running,
           status: @import_status["status"],
           pages_processed: @import_status["pages_processed"].to_i,
+          rows_processed: @import_status["rows_processed"].to_i,
           upserted_count: @import_status["upserted_count"].to_i,
+          relations_upserted_count: @import_status["relations_upserted_count"].to_i,
+          links_upserted_count: @import_status["links_upserted_count"].to_i,
           archived_count: @import_status["archived_count"].to_i,
           error: @import_status["error"],
           logs: Array(@import_status["logs"]),
           students_active: @student_stats[:active],
           students_archived: @student_stats[:archived],
+          relations_count: @student_stats[:relations],
+          links_count: @student_stats[:links],
           last_synced_at: last_synced&.strftime("%b %-d, %Y %-I:%M %p %Z")
         }
       end

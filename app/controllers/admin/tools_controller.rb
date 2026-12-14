@@ -36,6 +36,7 @@ module Admin
         configured: Blackbaud::Client.new.configured?,
         connected: AppSetting.blackbaud_connected?,
         students: BlackbaudStudent.active.count,
+        relations: BlackbaudRelation.count,
         archived: BlackbaudStudent.archived.count,
         last_synced_at: BlackbaudStudent.maximum(:updated_at)
       }

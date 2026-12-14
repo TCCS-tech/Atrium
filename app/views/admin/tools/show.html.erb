@@ -287,7 +287,8 @@
           <% end %>
         </div>
         <div class="small text-muted">
-          Active: <strong><%= number_with_delimiter(@blackbaud_stats[:students]) %></strong> students
+          Active: <strong><%= number_with_delimiter(@blackbaud_stats[:students]) %></strong> students &middot;
+          <strong><%= number_with_delimiter(@blackbaud_stats[:relations]) %></strong> relations
           (<%= number_with_delimiter(@blackbaud_stats[:archived]) %> archived)
           <% if @blackbaud_stats[:last_synced_at] %>
             &middot; Last sync: <%= @blackbaud_stats[:last_synced_at].strftime("%b %-d, %Y %-I:%M %p %Z") %>

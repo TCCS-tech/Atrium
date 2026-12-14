@@ -107,6 +107,67 @@ class Blackbaud::Client
     end
   end
 
+  # Yields one page (Array of flattened row hashes) at a time from a SKY API Advanced List
+  # so memory stays O(1) regardless of list size.
+  def each_advanced_list_page(list_id:, page_size: nil, on_refresh: nil)
+    raise Error, "Missing #{missing_env_vars.join(', ')}" unless configured?
+
+    encoded_id = URI.encode_www_form_component(list_id.to_s)
+    page = 1
+
+    loop do
+      query_params = { "page" => page.to_s }
+      query_params["page_size"] = page_size.to_s if page_size.present?
+      endpoint = "/school/v1/lists/advanced/#{encoded_id}?#{URI.encode_www_form(query_params)}"
+
+      uri, response = get_with_auto_refresh(endpoint, on_refresh:)
+      unless response.is_a?(Net::HTTPSuccess)
+        raise Error, "Blackbaud SKY API request failed (#{response.code}) on #{uri}: #{response.body.to_s.truncate(300)}"
+      end
+
+      parsed = response.body.to_s.strip.empty? ? {} : JSON.parse(response.body)
+      rows = extract_advanced_list_rows(parsed)
+      break if rows.empty?
+
+      yield rows, page, uri.to_s
+
+      break if page_size.present? && rows.size < page_size.to_i
+
+      page += 1
+    end
+  end
+
+  def extract_advanced_list_rows(parsed)
+    return [] unless parsed.is_a?(Hash)
+
+    rows = parsed.dig("results", "rows")
+    return [] unless rows.is_a?(Array)
+
+    rows.map { |row| flatten_list_row(row) }
+  end
+
+  def flatten_list_row(row)
+    return row unless row.is_a?(Hash) && row["columns"].is_a?(Array)
+
+    record = {}
+    row["columns"].each do |col|
+      next unless col.is_a?(Hash)
+
+      name = col["name"]
+      next if name.nil? || name.to_s.empty?
+
+      key = name.to_s
+      value = col["value"]
+      if record.key?(key)
+        record[key] = [ record[key] ] unless record[key].is_a?(Array)
+        record[key] << value
+      else
+        record[key] = value
+      end
+    end
+    record
+  end
+
   # Yields one page (Array of user hashes) at a time so memory stays O(1) regardless of school size.
   def each_user_page(role_id:, on_refresh: nil)
     raise Error, "Missing #{missing_env_vars.join(', ')}" unless configured?
@@ -172,7 +233,7 @@ class Blackbaud::Client
     http = Net::HTTP.new(uri.host, uri.port)
     http.use_ssl = (uri.scheme == "https")
     http.open_timeout = 10
-    http.read_timeout = 30
+    http.read_timeout = 60
 
     req = Net::HTTP::Get.new(uri.request_uri)
     req["Authorization"] = "Bearer #{access_token}"
@@ -187,7 +248,7 @@ class Blackbaud::Client
     http = Net::HTTP.new(uri.host, uri.port)
     http.use_ssl = (uri.scheme == "https")
     http.open_timeout = 10
-    http.read_timeout = 30
+    http.read_timeout = 60
 
     req = Net::HTTP::Post.new(uri.request_uri)
     credentials = Base64.strict_encode64("#{@client_id}:#{@client_secret}")

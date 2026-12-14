@@ -14,7 +14,7 @@
     <div>
       <h1 class="h3 fw-bold tccs-navy mb-1">Blackbaud SKY API Import</h1>
       <p class="text-muted small mb-0">
-        Connect to Blackbaud SKY API via OAuth 2.0 and import student records (nightly at 2:30 AM PT or on demand).
+        Connect to Blackbaud SKY API via OAuth 2.0 and import student and relation records (nightly at 2:30 AM PT or on demand).
       </p>
     </div>
     <%= link_to "Back to Tools", admin_tools_path, class: "btn btn-sm btn-outline-secondary" %>
@@ -115,7 +115,7 @@
           </span>
         </div>
         <div class="small text-muted">
-          Imports active students from <code>/school/v1/users?roles=<%= Blackbaud::ROLES[:student] %></code> page-by-page and archives records no longer returned.
+          Imports active students and relations from <code>/school/v1/lists/advanced/<%= Blackbaud::STUDENT_RELATIONS_LIST_ID %></code> page-by-page and archives student records no longer returned.
         </div>
       </div>
 
@@ -132,23 +132,31 @@
     </div>
 
     <div class="row g-3 mb-3">
-      <div class="col-6 col-md-4">
-        <div class="border rounded-3 p-3 bg-light">
+      <div class="col-6 col-md-3">
+        <div class="border rounded-3 p-3 bg-light h-100">
           <div class="small text-muted">Active Students</div>
           <div class="h4 fw-bold tccs-navy mb-0" data-blackbaud-import-target="activeCount">
             <%= number_with_delimiter(@student_stats[:active]) %>
           </div>
         </div>
       </div>
-      <div class="col-6 col-md-4">
-        <div class="border rounded-3 p-3 bg-light">
+      <div class="col-6 col-md-3">
+        <div class="border rounded-3 p-3 bg-light h-100">
+          <div class="small text-muted">Relations</div>
+          <div class="h4 fw-bold tccs-navy mb-0" data-blackbaud-import-target="relationsCount">
+            <%= number_with_delimiter(@student_stats[:relations]) %>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="border rounded-3 p-3 bg-light h-100">
           <div class="small text-muted">Archived Students</div>
           <div class="h4 fw-bold text-secondary mb-0" data-blackbaud-import-target="archivedCount">
             <%= number_with_delimiter(@student_stats[:archived]) %>
           </div>
         </div>
       </div>
-      <div class="col-12 col-md-4">
+      <div class="col-6 col-md-3">
         <div class="border rounded-3 p-3 bg-light h-100">
           <div class="small text-muted">Last Synced</div>
           <div class="fw-semibold tccs-navy mt-1" data-blackbaud-import-target="lastSynced">
@@ -171,7 +179,8 @@
       <span class="small text-muted" data-blackbaud-import-target="progressSummary">
         <% parts = [] %>
         <% parts << "Pages: #{@import_status['pages_processed']}" if @import_status["pages_processed"].to_i > 0 %>
-        <% parts << "Synced: #{@import_status['upserted_count']}" if @import_status["upserted_count"].to_i > 0 %>
+        <% parts << "Students: #{@import_status['upserted_count']}" if @import_status["upserted_count"].to_i > 0 %>
+        <% parts << "Relations: #{@import_status['relations_upserted_count']}" if @import_status["relations_upserted_count"].to_i > 0 %>
         <% parts << "Archived: #{@import_status['archived_count']}" if @import_status["archived_count"].to_i > 0 %>
         <%= parts.join(" · ") %>
       </span>
@@ -184,15 +193,5 @@
               data-blackbaud-import-target="logBox"><%= Array(@import_status["logs"]).join("\n") %></textarea>
   </div>
 
-  <!-- 3. Configured Roles Reference -->
-  <div class="card border-0 shadow-sm rounded-4 p-4">
-    <h2 class="h6 text-uppercase text-muted fw-semibold mb-3">Configured Blackbaud Roles</h2>
-    <div class="d-flex flex-wrap gap-2 small">
-      <% Blackbaud::ROLE_NAMES.each do |role_id, role_name| %>
-        <span class="badge bg-light text-dark border px-3 py-2">
-          <code><%= role_id %></code> &mdash; <%= role_name %>
-        </span>
-      <% end %>
-    </div>
-  </div>
+
 </div>

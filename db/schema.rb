@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_040500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_173000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -65,15 +65,35 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_040500) do
     t.index ["key"], name: "index_app_settings_on_key", unique: true
   end
 
+  create_table "blackbaud_relations", force: :cascade do |t|
+    t.bigint "bb_id", null: false
+    t.string "firstname", null: false
+    t.string "lastname", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "lower((firstname)::text), lower((lastname)::text)", name: "index_blackbaud_relations_on_lower_name"
+    t.index ["bb_id"], name: "index_blackbaud_relations_on_bb_id", unique: true
+    t.index ["firstname", "lastname"], name: "index_blackbaud_relations_on_firstname_and_lastname"
+  end
+
+  create_table "blackbaud_student_relations", primary_key: ["relation_bb_id", "student_bb_id"], force: :cascade do |t|
+    t.bigint "student_bb_id", null: false
+    t.bigint "relation_bb_id", null: false
+    t.string "relationship", null: false
+    t.boolean "no_contact", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["student_bb_id"], name: "index_blackbaud_student_relations_on_student_bb_id"
+  end
+
   create_table "blackbaud_students", force: :cascade do |t|
     t.bigint "bb_id", null: false
     t.string "firstname", null: false
     t.string "lastname", null: false
-    t.date "dob"
-    t.string "email", default: "", null: false
     t.datetime "archived"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "grad_year", null: false
     t.index "lower((firstname)::text), lower((lastname)::text)", name: "index_blackbaud_students_on_lower_name"
     t.index ["archived"], name: "index_blackbaud_students_on_archived"
     t.index ["bb_id"], name: "index_blackbaud_students_on_bb_id", unique: true
@@ -363,6 +383,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_040500) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "blackbaud_student_relations", "blackbaud_relations", column: "relation_bb_id", primary_key: "bb_id", on_delete: :cascade
+  add_foreign_key "blackbaud_student_relations", "blackbaud_students", column: "student_bb_id", primary_key: "bb_id", on_delete: :cascade
   add_foreign_key "blacklist_entries", "users", column: "created_by_id"
   add_foreign_key "security_contacts", "users", column: "created_by_id"
   add_foreign_key "sms_broadcasts", "users", column: "sender_id"
