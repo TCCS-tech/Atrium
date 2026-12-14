@@ -6,4 +6,7 @@ class LegalController < ApplicationController
 
   def terms
   end
+
+  def sms_opt_in
+  end
 end

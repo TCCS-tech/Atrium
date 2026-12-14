@@ -1,0 +1,106 @@
+<% content_for :title, "Visitor Sign-In & SMS Opt-In Flow — Tri-City Christian School" %>
+<% content_for :head do %>
+  <meta name="robots" content="noindex, nofollow">
+<% end %>
+
+<div class="container py-5" style="max-width: 880px;">
+  <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
+      <div class="d-flex align-items-center gap-3">
+        <%= image_tag "tccs-logo.png", style: "height: 52px; width: auto;", alt: "Tri-City Christian School" %>
+        <div>
+          <h1 class="h2 fw-bold tccs-navy mb-0">Visitor Sign-In &amp; SMS Opt-In Flow</h1>
+          <div class="small text-muted">Tri-City Christian School &middot; Atrium Visitor Management</div>
+        </div>
+      </div>
+    </div>
+
+    <p class="mb-4">
+      <strong>Tri-City Christian School</strong> uses the Atrium Visitor Management kiosk at campus entrances to check in
+      parents, guardians, and contractors. During first-time visitor registration, guests provide their mobile phone number
+      to opt in to urgent campus safety text alerts while they are signed in on campus. Below are the exact screens and
+      steps a visitor completes during sign-in.
+    </p>
+
+    <div class="d-flex flex-column gap-4">
+      <!-- Step 1 -->
+      <section class="border rounded-4 p-3 p-md-4 bg-light">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span class="badge bg-primary rounded-pill px-3 py-2">Step 1</span>
+          <h2 class="h5 fw-bold tccs-navy mb-0">Select Visitor Type</h2>
+        </div>
+        <p class="small text-muted mb-3">
+          Upon arriving at the campus lobby kiosk (or scanning the posted campus check-in QR code), the visitor chooses
+          whether they are signing in as a <strong>Parent or Guardian</strong> or a <strong>Vendor or Contractor</strong>,
+          and taps <strong>Sign In</strong>.
+        </p>
+        <div class="text-center">
+          <%= image_tag "signin-flow-1.jpg",
+                class: "img-fluid rounded-3 border shadow-sm",
+                style: "max-height: 540px; width: auto;",
+                alt: "Step 1: Atrium kiosk welcome screen asking Who's visiting today with Parent or Guardian and Vendor or Contractor options" %>
+        </div>
+      </section>
+
+      <!-- Step 2 -->
+      <section class="border rounded-4 p-3 p-md-4 bg-light">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span class="badge bg-primary rounded-pill px-3 py-2">Step 2</span>
+          <h2 class="h5 fw-bold tccs-navy mb-0">Scan Driver's License or Government ID</h2>
+        </div>
+        <p class="small text-muted mb-3">
+          The visitor holds the PDF417 barcode on the back of their driver's license or ID card up to the kiosk camera so
+          their name and date of birth can be verified. Returning visitors who have already registered can also tap
+          <strong>Sign In by Phone</strong>.
+        </p>
+        <div class="text-center">
+          <%= image_tag "signin-flow-2.jpg",
+                class: "img-fluid rounded-3 border shadow-sm",
+                style: "max-height: 540px; width: auto;",
+                alt: "Step 2: Atrium kiosk ID scanning screen prompting the visitor to hold the back barcode of their driver's license to the camera" %>
+        </div>
+      </section>
+
+      <!-- Step 3 -->
+      <section class="border rounded-4 p-3 p-md-4 bg-light">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span class="badge bg-primary rounded-pill px-3 py-2">Step 3</span>
+          <h2 class="h5 fw-bold tccs-navy mb-0">Complete Profile &amp; Opt In to Campus Safety Text Alerts</h2>
+        </div>
+        <p class="small text-muted mb-3">
+          First-time visitors are taken to the <strong>Complete your profile</strong> registration screen. The visitor
+          enters their <strong>Mobile phone number</strong> directly above the notice
+          <em>"For campus safety text alerts during your visit. Msg &amp; data rates may apply. Reply STOP to opt out."</em>
+          with links to our Privacy Policy and Terms &amp; Conditions, verifies their name, date of birth, and visitor
+          type, optionally adds a badge photo, and taps <strong>Complete Registration &amp; Sign In</strong> to submit
+          and consent to receiving campus safety SMS alerts while on campus.
+        </p>
+        <div class="text-center">
+          <%= image_tag "signin-flow-3.jpg",
+                class: "img-fluid rounded-3 border shadow-sm",
+                style: "max-height: 620px; width: auto;",
+                alt: "Step 3: First-Time Visitor Registration screen with Mobile phone number field stating For campus safety text alerts during your visit and Complete Registration & Sign In button" %>
+        </div>
+      </section>
+    </div>
+
+    <div class="mt-4 pt-4 border-top">
+      <h2 class="h5 fw-bold tccs-navy mb-2">SMS Program Summary &amp; Disclosures</h2>
+      <ul class="small text-muted mb-3">
+        <li><strong>Brand:</strong> Tri-City Christian School</li>
+        <li><strong>Message Types:</strong> Urgent campus safety or emergency broadcasts sent to visitors actively signed in on campus, and real-time security screening alerts sent to authorized school security staff who opt in with school administration.</li>
+        <li><strong>Message Frequency:</strong> Message frequency varies based on campus visits and safety/emergency events.</li>
+        <li><strong>Rates:</strong> Message and data rates may apply.</li>
+        <li><strong>Opt-Out &amp; Help:</strong> Reply <strong>STOP</strong> at any time to opt out, or reply <strong>HELP</strong> for assistance.</li>
+        <li><strong>Privacy:</strong> We do not sell or share your SMS opt-in data or personal information with third parties for marketing purposes.</li>
+      </ul>
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small text-muted pt-2 border-top">
+        <span>&copy; <%= Date.current.year %> Tri-City Christian School</span>
+        <div class="d-flex gap-3">
+          <%= link_to "Privacy Policy", privacy_path, class: "text-decoration-none fw-semibold tccs-navy" %>
+          <%= link_to "Terms & Conditions", terms_path, class: "text-decoration-none fw-semibold tccs-navy" %>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

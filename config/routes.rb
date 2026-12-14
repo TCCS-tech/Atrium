@@ -9,6 +9,7 @@ Rails.application.routes.draw do
 
   get "/privacy", to: "legal#privacy", as: :privacy
   get "/terms", to: "legal#terms", as: :terms
+  get "/sms-opt-in", to: "legal#sms_opt_in", as: :sms_opt_in
 
   resource :session, only: %i[new destroy]
   get "/access_pending", to: "access_pending#show", as: :access_pending

@@ -85,7 +85,12 @@
                     class: "form-control",
                     aria: { describedby: "phone-help profile-phone-error" }, data: { photo_capture_target: "phone", action: "input->photo-capture#clearPhoneError" } %>
               <div id="profile-phone-error" role="alert" data-photo-capture-target="phoneError"></div>
-              <p id="phone-help">For campus safety text alerts during your visit.</p>
+              <p id="phone-help">
+                For campus safety text alerts during your visit. Msg &amp; data rates may apply. Reply STOP to opt out.
+                <%= link_to "Privacy Policy", privacy_path, target: "_blank", rel: "noopener noreferrer", class: "text-decoration-underline" %>
+                &middot;
+                <%= link_to "Terms & Conditions", terms_path, target: "_blank", rel: "noopener noreferrer", class: "text-decoration-underline" %>
+              </p>
             </div>
 
             <% if @visitor.user_type == "vendor" %>
