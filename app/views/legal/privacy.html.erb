@@ -1,0 +1,76 @@
+<% content_for :title, "Privacy Policy — Tri-City Christian School" %>
+
+<div class="container py-5" style="max-width: 820px;">
+  <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
+      <div class="d-flex align-items-center gap-3">
+        <%= image_tag "tccs-logo.png", style: "height: 52px; width: auto;", alt: "Tri-City Christian School" %>
+        <div>
+          <h1 class="h2 fw-bold tccs-navy mb-0">Privacy Policy</h1>
+          <div class="small text-muted">Tri-City Christian School &middot; Atrium Visitor Management</div>
+        </div>
+      </div>
+      <%= link_to "Back to Home", root_path, class: "btn btn-sm btn-outline-secondary" %>
+    </div>
+
+    <p class="text-muted small mb-4">
+      Effective Date: December 14, 2026
+    </p>
+
+    <p>
+      <strong>Tri-City Christian School</strong> ("TCCS," "we," "our," or "us") operates the Atrium Visitor Management system
+      to maintain a safe and secure campus for students, staff, and guests. This Privacy Policy explains what information
+      we collect when you check in on campus or receive SMS notifications, and how that information is used and protected.
+    </p>
+
+    <h2 class="h5 fw-bold tccs-navy mt-4">1. Information We Collect</h2>
+    <p>When you sign in as a campus visitor or are registered as a campus security contact, we may collect:</p>
+    <ul>
+      <li><strong>Identification &amp; Contact Information:</strong> Full name (first and last name), date of birth, mobile phone number, email address, visitor category (e.g., guardian, vendor, employee), and company or affiliation.</li>
+      <li><strong>Driver's License &amp; Badge Photo Data:</strong> Information parsed from a government-issued ID barcode to verify identity and expedite check-in, along with a visitor badge photograph.</li>
+      <li><strong>Visit &amp; Safety Screening Records:</strong> Check-in and check-out timestamps, campus entrance location, and campus safety screening outcomes (including local blocklist and public sex offender registry checks).</li>
+    </ul>
+
+    <h2 class="h5 fw-bold tccs-navy mt-4">2. How We Use Your Information</h2>
+    <p>Tri-City Christian School uses collected information solely for campus safety, administration, and operational communication:</p>
+    <ul>
+      <li>Verifying visitor identity and printing temporary campus visitor badges.</li>
+      <li>Performing required campus safety screenings prior to campus entry.</li>
+      <li>Maintaining an accurate real-time roster of visitors currently on campus in case of emergencies.</li>
+      <li>Sending campus-wide emergency or safety SMS broadcasts to on-campus visitors who have provided a mobile phone number, and sending security alert SMS notifications to designated school safety staff.</li>
+    </ul>
+
+    <h2 class="h5 fw-bold tccs-navy mt-4">3. SMS Privacy &amp; No Third-Party Marketing</h2>
+    <p>
+      <strong>We do not sell or share your SMS opt-in data or personal information with third parties for marketing purposes.</strong>
+    </p>
+    <p>
+      Mobile phone numbers and SMS consent collected by Tri-City Christian School are used exclusively to deliver campus safety alerts,
+      emergency notifications, and authorized school visitor communications. We may transmit messages through our SMS delivery
+      service provider solely to deliver those notifications on our behalf. You may opt out of SMS messages at any time by
+      replying <strong>STOP</strong>, or reply <strong>HELP</strong> for assistance.
+    </p>
+
+    <h2 class="h5 fw-bold tccs-navy mt-4">4. Data Security &amp; Retention</h2>
+    <p>
+      Visitor records and photographs are stored securely with encryption at rest for photo attachments and restricted to
+      authorized Tri-City Christian School administrative personnel. We retain visitor logs only as long as needed for
+      campus safety, operational continuity, and applicable legal or school record-keeping requirements.
+    </p>
+
+    <h2 class="h5 fw-bold tccs-navy mt-4">5. Contact Us</h2>
+    <p class="mb-0">
+      If you have questions about this Privacy Policy or how Tri-City Christian School handles visitor data, please contact
+      the Tri-City Christian School Front Office at <a href="https://www.tccs.org" target="_blank" rel="noopener noreferrer">www.tccs.org</a>.
+    </p>
+
+    <hr class="my-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small text-muted">
+      <span>&copy; <%= Date.current.year %> Tri-City Christian School</span>
+      <div class="d-flex gap-3">
+        <%= link_to "Privacy Policy", privacy_path, class: "text-decoration-none fw-semibold tccs-navy" %>
+        <%= link_to "Terms & Conditions", terms_path, class: "text-decoration-none text-muted" %>
+      </div>
+    </div>
+  </div>
+</div>

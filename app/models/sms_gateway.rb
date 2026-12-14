@@ -47,20 +47,36 @@ class SmsGateway
 
   def adapter_name
     return ENV["SMS_ADAPTER"] if ENV["SMS_ADAPTER"].present?
-    return "twilio" if ENV["TWILIO_ACCOUNT_SID"].present? && ENV["TWILIO_AUTH_TOKEN"].present?
+    return "twilio" if twilio_configured?
 
     "mock"
   end
 
-  def deliver_via_twilio(to:, body:)
-    sid = ENV["TWILIO_ACCOUNT_SID"]
-    token = ENV["TWILIO_AUTH_TOKEN"]
-    from = ENV["TWILIO_FROM_NUMBER"]
-    return false if sid.blank? || token.blank? || from.blank?
+  def twilio_configured?
+    ENV["TWILIO_ACCOUNT_SID"].present? && twilio_credentials.present?
+  end
 
-    uri = URI("https://api.twilio.com/2010-04-01/Accounts/#{sid}/Messages.json")
+  def twilio_credentials
+    api_key_sid = ENV["TWILIO_API_KEY_SID"].to_s.strip
+    api_key_secret = ENV["TWILIO_API_KEY_SECRET"].to_s.strip
+    return [ api_key_sid, api_key_secret ] if api_key_sid.present? && api_key_secret.present?
+
+    account_sid = ENV["TWILIO_ACCOUNT_SID"].to_s.strip
+    auth_token = ENV["TWILIO_AUTH_TOKEN"].to_s.strip
+    return [ account_sid, auth_token ] if account_sid.present? && auth_token.present?
+
+    nil
+  end
+
+  def deliver_via_twilio(to:, body:)
+    account_sid = ENV["TWILIO_ACCOUNT_SID"].to_s.strip
+    auth_user, auth_pass = twilio_credentials
+    from = ENV["TWILIO_FROM_NUMBER"].to_s.strip
+    return false if account_sid.blank? || auth_user.blank? || auth_pass.blank? || from.blank?
+
+    uri = URI("https://api.twilio.com/2010-04-01/Accounts/#{account_sid}/Messages.json")
     req = Net::HTTP::Post.new(uri.request_uri)
-    req.basic_auth(sid, token)
+    req.basic_auth(auth_user, auth_pass)
     req.set_form_data("From" => from, "To" => to, "Body" => body)
 
     http = Net::HTTP.new(uri.host, uri.port)
@@ -69,7 +85,12 @@ class SmsGateway
     http.read_timeout = 10
 
     res = http.request(req)
-    res.is_a?(Net::HTTPSuccess)
+    unless res.is_a?(Net::HTTPSuccess)
+      Rails.logger.error("[SmsGateway:twilio] Failed sending to #{to} (#{res.code}): #{res.body.to_s.truncate(300)}")
+      return false
+    end
+
+    true
   rescue StandardError => e
     Rails.logger.error("[SmsGateway:twilio] Error sending to #{to}: #{e.message}")
     false

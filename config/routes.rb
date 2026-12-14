@@ -7,6 +7,9 @@ Rails.application.routes.draw do
 
   root "sessions#new"
 
+  get "/privacy", to: "legal#privacy", as: :privacy
+  get "/terms", to: "legal#terms", as: :terms
+
   resource :session, only: %i[new destroy]
   get "/access_pending", to: "access_pending#show", as: :access_pending
   match "/api/auth/callback/google", to: "sessions#google_auth", via: %i[get post]

@@ -1,0 +1,75 @@
+<% content_for :title, "Terms & Conditions — Tri-City Christian School" %>
+
+<div class="container py-5" style="max-width: 820px;">
+  <div class="card border-0 shadow-sm rounded-4 p-4 p-md-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 pb-3 border-bottom">
+      <div class="d-flex align-items-center gap-3">
+        <%= image_tag "tccs-logo.png", style: "height: 52px; width: auto;", alt: "Tri-City Christian School" %>
+        <div>
+          <h1 class="h2 fw-bold tccs-navy mb-0">Terms &amp; Conditions</h1>
+          <div class="small text-muted">Tri-City Christian School &middot; Atrium Visitor Management</div>
+        </div>
+      </div>
+      <%= link_to "Back to Home", root_path, class: "btn btn-sm btn-outline-secondary" %>
+    </div>
+
+    <p class="text-muted small mb-4">
+      Effective Date: December 14, 2026
+    </p>
+
+    <p>
+      These Terms &amp; Conditions govern your use of the Atrium Visitor Management system and related SMS messaging
+      services provided by <strong>Tri-City Christian School</strong> ("TCCS," "we," "our," or "us"). By checking in at
+      a Tri-City Christian School campus or providing your mobile phone number to receive notifications, you agree to
+      these terms.
+    </p>
+
+    <h2 class="h5 fw-bold tccs-navy mt-4">1. Campus Visitor Check-In</h2>
+    <p>
+      All visitors to Tri-City Christian School campuses are required to provide accurate identification details, complete
+      campus safety screening, wear a visible visitor badge while on campus, and sign out upon departure. Tri-City
+      Christian School reserves the right to deny or revoke campus access at any time in accordance with school safety
+      policies.
+    </p>
+
+    <h2 class="h5 fw-bold tccs-navy mt-4">2. SMS Terms</h2>
+    <p>
+      By providing your mobile phone number during visitor registration at Tri-City Christian School or as a designated
+      school security contact, you consent to receive transactional and campus safety SMS text messages from
+      <strong>Tri-City Christian School</strong>. These messages may include:
+    </p>
+    <ul>
+      <li>Campus-wide emergency or urgent safety alerts sent to visitors currently signed in on campus.</li>
+      <li>Security review and campus safety notifications sent to authorized school security staff.</li>
+      <li>Important operational updates related to your campus visit.</li>
+    </ul>
+    <ul>
+      <li><strong>Message Frequency:</strong> Message frequency varies depending on your campus visits and any active campus safety or emergency events.</li>
+      <li><strong>Rates Disclosure:</strong> Message and data rates may apply. Check with your wireless carrier for details about your text and data plan.</li>
+      <li><strong>Opt-Out:</strong> You can opt out of receiving SMS messages at any time by replying <strong>STOP</strong> to any message from Tri-City Christian School. After replying STOP, you may receive one final confirmation message and no further SMS messages will be sent unless you opt back in.</li>
+      <li><strong>Help &amp; Support:</strong> For assistance, reply <strong>HELP</strong> to any message or contact the Tri-City Christian School Front Office via <a href="https://www.tccs.org" target="_blank" rel="noopener noreferrer">www.tccs.org</a>.</li>
+      <li><strong>Carrier Disclaimer:</strong> Wireless carriers are not liable for delayed or undelivered messages.</li>
+    </ul>
+
+    <h2 class="h5 fw-bold tccs-navy mt-4">3. Privacy</h2>
+    <p>
+      Your use of Atrium and our SMS services is also governed by our <%= link_to "Privacy Policy", privacy_path %>,
+      which describes how Tri-City Christian School collects, uses, and protects your personal information.
+    </p>
+
+    <h2 class="h5 fw-bold tccs-navy mt-4">4. Changes to These Terms</h2>
+    <p class="mb-0">
+      Tri-City Christian School may update these Terms &amp; Conditions from time to time. Updated terms will be posted
+      on this page with a revised effective date.
+    </p>
+
+    <hr class="my-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small text-muted">
+      <span>&copy; <%= Date.current.year %> Tri-City Christian School</span>
+      <div class="d-flex gap-3">
+        <%= link_to "Privacy Policy", privacy_path, class: "text-decoration-none text-muted" %>
+        <%= link_to "Terms & Conditions", terms_path, class: "text-decoration-none fw-semibold tccs-navy" %>
+      </div>
+    </div>
+  </div>
+</div>
