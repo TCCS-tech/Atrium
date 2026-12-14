@@ -601,4 +601,55 @@ class KioskAndAdminFlowTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#admin_visits_list tr", count: 3
   end
+
+  test "admin visitor profile lists all associated Blackbaud students with relationship, grad year, and status" do
+    post dev_login_path(role: "admin")
+
+    visitor = User.create!(firstname: "SALLY", lastname: "GOYA", user_type: "guardian")
+    unmatched_guardian = User.create!(firstname: "Nobody", lastname: "Here", user_type: "guardian")
+    vendor = User.create!(firstname: "Sally", lastname: "Goya", user_type: "vendor")
+    employee = User.create!(firstname: "Sally", lastname: "Goya", user_type: "employee")
+
+    relation = BlackbaudRelation.create!(bb_id: 5891369, firstname: "Sally", lastname: "Goya")
+    active_student = BlackbaudStudent.create!(bb_id: 5888393, firstname: "Arya", lastname: "Aclan", grad_year: 2036)
+    archived_student = BlackbaudStudent.create!(bb_id: 5888394, firstname: "Older", lastname: "Aclan", grad_year: 2025, archived: 1.week.ago)
+
+    BlackbaudStudentRelation.create!(
+      student_bb_id: active_student.bb_id,
+      relation_bb_id: relation.bb_id,
+      relationship: "Grandparent",
+      no_contact: false
+    )
+    BlackbaudStudentRelation.create!(
+      student_bb_id: archived_student.bb_id,
+      relation_bb_id: relation.bb_id,
+      relationship: "Grandparent",
+      no_contact: true
+    )
+
+    get admin_visitor_path(visitor)
+    assert_response :success
+    assert_includes response.body, "Associated Students (2)"
+    assert_includes response.body, "Arya Aclan"
+    assert_includes response.body, "2036"
+    assert_includes response.body, "Grandparent"
+    assert_includes response.body, "Older Aclan"
+    assert_includes response.body, "2025"
+    assert_select ".badge.bg-success", text: "Active"
+    assert_select ".badge.bg-secondary", text: "Archived"
+    assert_select ".badge.bg-danger", text: "No Contact"
+
+    get admin_visitor_path(unmatched_guardian)
+    assert_response :success
+    assert_includes response.body, "Associated Students (0)"
+    assert_includes response.body, "No associated students found in Blackbaud for this visitor."
+
+    get admin_visitor_path(vendor)
+    assert_response :success
+    assert_not_includes response.body, "Associated Students"
+
+    get admin_visitor_path(employee)
+    assert_response :success
+    assert_not_includes response.body, "Associated Students"
+  end
 end

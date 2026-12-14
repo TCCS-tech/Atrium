@@ -62,6 +62,14 @@ module Admin
 
     def show
       @visits = @visitor.visits.recent.limit(50)
+      @student_relations = if @visitor.guardian?
+        BlackbaudRelation.student_relations_for(
+          firstname: @visitor.firstname,
+          lastname: @visitor.lastname
+        )
+      else
+        []
+      end
     end
 
     def edit

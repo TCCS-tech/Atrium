@@ -16,6 +16,22 @@ class BlackbaudRelation < ApplicationRecord
     )
   end
 
+  def self.student_relations_for(firstname:, lastname:)
+    return [] if firstname.blank? || lastname.blank?
+
+    BlackbaudStudentRelation
+      .joins(:blackbaud_relation)
+      .eager_load(:blackbaud_student)
+      .where(
+        "LOWER(blackbaud_relations.firstname) = ? AND LOWER(blackbaud_relations.lastname) = ?",
+        firstname.to_s.squish.downcase,
+        lastname.to_s.squish.downcase
+      )
+      .order(Arel.sql("blackbaud_students.archived IS NOT NULL ASC, blackbaud_students.lastname ASC, blackbaud_students.firstname ASC, blackbaud_student_relations.relationship ASC"))
+      .to_a
+      .uniq { |link| [ link.student_bb_id, link.relationship ] }
+  end
+
   def self.active_students_for(firstname:, lastname:)
     relation_ids = find_by_name(firstname:, lastname:).pluck(:bb_id)
     return [] if relation_ids.empty?
