@@ -94,4 +94,29 @@ class KioskGuestModeTest < ActionDispatch::IntegrationTest
     get new_session_path(staff: 1)
     assert_redirected_to admin_root_path
   end
+
+  test "signed-in kiosk user sees a staff sign out button on the kiosk page and can sign out" do
+    post dev_login_path(role: "user")
+
+    get kiosk_root_path
+    assert_response :success
+    assert_select "form[action='#{session_path}'] input[name='_method'][value='delete']"
+    assert_includes response.body, "Staff Sign Out (Lobby Kiosk)"
+
+    delete session_path
+    assert_redirected_to new_session_path
+
+    get kiosk_root_path
+    assert_redirected_to new_session_path
+  end
+
+  test "guest kiosk visitor does not see staff sign out button" do
+    AppSetting.set_kiosk_access_code!("123abc")
+
+    get kiosk_root_path(code: "123abc")
+    assert_response :success
+    assert_select "form[action='#{session_path}']", count: 0
+  ensure
+    AppSetting.set_kiosk_access_code!(nil)
+  end
 end

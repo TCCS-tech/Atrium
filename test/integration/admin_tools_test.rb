@@ -76,4 +76,15 @@ class AdminToolsTest < ActionDispatch::IntegrationTest
   ensure
     AppSetting.set_sex_offender_recheck_days!(AppSetting::DEFAULT_SEX_OFFENDER_RECHECK_DAYS)
   end
+
+  test "admin tools renders kiosk QR codes with the Tri-City cross logo" do
+    post dev_login_path(role: "admin")
+    AppSetting.set_kiosk_access_code!("123abc")
+
+    get admin_tools_path
+    assert_response :success
+    assert_select "[data-controller='qr-code'][data-qr-code-logo-value='/icon-512.png']", count: Visit::LOCATIONS.size
+  ensure
+    AppSetting.set_kiosk_access_code!(nil)
+  end
 end

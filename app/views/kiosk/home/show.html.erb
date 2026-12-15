@@ -58,13 +58,24 @@
       For everyone's safety, all visitors must sign in and wear a visitor badge while on campus.
     </footer>
 
-    <% if kiosk_code_session? || kiosk_guest_mode? %>
-      <div class="text-center mt-3">
-        <%= link_to "Admin Sign In",
-              new_session_path(staff: 1),
-              data: { turbo: false },
-              class: "small text-white-50 text-decoration-none",
-              style: "font-size: 0.78rem; opacity: 0.7;" %>
+    <% if kiosk_code_session? || kiosk_guest_mode? || signed_in? %>
+      <div class="text-center mt-3 d-flex justify-content-center align-items-center gap-3">
+        <% if kiosk_code_session? || kiosk_guest_mode? %>
+          <%= link_to "Admin Sign In",
+                new_session_path(staff: 1),
+                data: { turbo: false },
+                class: "small text-white-50 text-decoration-none",
+                style: "font-size: 0.78rem; opacity: 0.7;" %>
+        <% end %>
+        <% if signed_in? %>
+          <%= button_to "Staff Sign Out (#{current_user.full_name})",
+                session_path,
+                method: :delete,
+                form: { class: "d-inline" },
+                data: { turbo_confirm: "Sign out #{current_user.full_name} from Atrium?" },
+                class: "btn btn-link btn-sm p-0 border-0 align-baseline small text-white-50 text-decoration-none",
+                style: "font-size: 0.78rem; opacity: 0.7;" %>
+        <% end %>
       </div>
     <% end %>
   </div>
