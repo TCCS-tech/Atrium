@@ -11,7 +11,9 @@ Rails.application.routes.draw do
   get "/terms", to: "legal#terms", as: :terms
   get "/sms-opt-in", to: "legal#sms_opt_in", as: :sms_opt_in
 
-  resource :session, only: %i[new destroy]
+  resource :session, only: %i[new destroy] do
+    post :enter_kiosk_mode
+  end
   get "/access_pending", to: "access_pending#show", as: :access_pending
   match "/api/auth/callback/google", to: "sessions#google_auth", via: %i[get post]
   get "/api/auth/callback/blackbaud", to: "admin/tools/blackbaud_authorizations#callback", as: :blackbaud_oauth_callback

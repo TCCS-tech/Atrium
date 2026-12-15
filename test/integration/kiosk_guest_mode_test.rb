@@ -119,4 +119,45 @@ class KioskGuestModeTest < ActionDispatch::IntegrationTest
   ensure
     AppSetting.set_kiosk_access_code!(nil)
   end
+
+  test "admin entering kiosk mode is locked into user kiosk mode until signing out" do
+    post dev_login_path(role: "admin")
+    admin = User.find_by!(email: "admin@tccs.org")
+
+    get admin_root_path
+    assert_response :success
+    assert_select "form[action='#{enter_kiosk_mode_session_path}'] button[data-turbo-confirm*='Are you sure you want to enter Kiosk Mode?']", text: "Kiosk"
+
+    post enter_kiosk_mode_session_path
+    assert_redirected_to kiosk_root_path
+
+    follow_redirect!
+    assert_response :success
+    assert_includes response.body, "Visitor Kiosk"
+    assert_includes response.body, "Staff Sign Out (Front Desk Admin)"
+    assert_not_includes response.body, "navbar-toggler"
+    assert_not_includes response.body, "Dashboard"
+
+    # Admin pages and root redirect back to kiosk while in kiosk mode
+    get admin_root_path
+    assert_redirected_to kiosk_root_path
+
+    get admin_tools_path
+    assert_redirected_to kiosk_root_path
+
+    get new_session_path
+    assert_redirected_to kiosk_root_path
+
+    # Admin's DB role is untouched
+    assert admin.reload.admin?
+
+    # Signing out exits kiosk mode cleanly
+    delete session_path
+    assert_redirected_to new_session_path
+
+    # Signing back in restores normal admin access
+    post dev_login_path(role: "admin")
+    get admin_root_path
+    assert_response :success
+  end
 end

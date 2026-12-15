@@ -33,10 +33,10 @@
   <body class="<%= content_for(:body_class) || 'bg-light' %>">
     <% unless content_for?(:hide_navbar) %>
       <% hide_menu_for_kiosk_code = request.path.start_with?("/kiosk") && kiosk_code_session? %>
-      <% if signed_in? && !hide_menu_for_kiosk_code && (current_user.can_access_admin? || !request.path.start_with?("/kiosk")) %>
+      <% if signed_in? && !hide_menu_for_kiosk_code && (admin_session? || !request.path.start_with?("/kiosk")) %>
         <nav class="navbar navbar-expand-lg navbar-dark tccs-navbar shadow-sm d-print-none <%= 'kiosk-pwa-hide-nav' if request.path.start_with?('/kiosk') %>" data-controller="navbar">
           <div class="container-fluid px-3 px-lg-4">
-            <%= link_to "Atrium", (current_user.can_access_admin? ? admin_root_path : kiosk_root_path), class: "navbar-brand fw-bold" %>
+            <%= link_to "Atrium", (admin_session? ? admin_root_path : kiosk_root_path), class: "navbar-brand fw-bold" %>
 
             <button class="navbar-toggler kiosk-pwa-hide-control"
                     type="button"
@@ -51,9 +51,18 @@
             <div class="collapse navbar-collapse kiosk-pwa-hide-control" id="atriumNav" data-navbar-target="menu">
               <ul class="navbar-nav me-auto mb-2 mb-lg-0">
                 <li class="nav-item">
-                  <%= link_to "Kiosk", kiosk_root_path, class: "nav-link #{request.path.start_with?('/kiosk') ? 'active fw-semibold' : ''}" %>
+                  <% if admin_session? %>
+                    <%= button_to "Kiosk",
+                          enter_kiosk_mode_session_path,
+                          method: :post,
+                          form: { class: "d-inline" },
+                          data: { turbo_confirm: "Are you sure you want to enter Kiosk Mode? You will need to sign out and sign back in to return to Admin." },
+                          class: "nav-link border-0 bg-transparent #{request.path.start_with?('/kiosk') ? 'active fw-semibold' : ''}" %>
+                  <% else %>
+                    <%= link_to "Kiosk", kiosk_root_path, class: "nav-link #{request.path.start_with?('/kiosk') ? 'active fw-semibold' : ''}" %>
+                  <% end %>
                 </li>
-                <% if current_user.can_access_admin? %>
+                <% if admin_session? %>
                   <li class="nav-item">
                     <%= link_to "Dashboard", admin_root_path, class: "nav-link #{request.path == '/admin' ? 'active fw-semibold' : ''}" %>
                   </li>

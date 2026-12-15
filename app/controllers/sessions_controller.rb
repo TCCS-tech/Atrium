@@ -46,6 +46,11 @@ class SessionsController < ApplicationController
     redirect_to new_session_path, alert: "Google sign-in failed: #{params[:message].to_s.humanize}."
   end
 
+  def enter_kiosk_mode
+    session[:kiosk_mode] = true
+    redirect_to kiosk_root_path
+  end
+
   def destroy
     terminate_session
     redirect_to new_session_path, notice: "You have been signed out."
@@ -54,7 +59,9 @@ class SessionsController < ApplicationController
   private
 
   def after_sign_in_path_for(user)
-    if user.can_access_admin?
+    if kiosk_mode_session?
+      kiosk_root_path
+    elsif user.can_access_admin?
       admin_root_path
     elsif user.can_access_kiosk?
       kiosk_root_path
