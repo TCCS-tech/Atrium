@@ -21,8 +21,9 @@ class LicensePhotoCropper
     new(nil).send(:adapter_name)
   end
 
-  def initialize(visitor)
+  def initialize(visitor, http_client: nil)
     @visitor = visitor
+    @http_client = http_client
   end
 
   def crop_and_attach
@@ -136,6 +137,12 @@ class LicensePhotoCropper
       return { box: DEFAULT_PORTRAIT_BOX, fallback: true, error: "Missing GEMINI_API_KEY" }
     end
 
+    budget = GeminiBudget.reserve!(endpoint: "generate_content")
+    if budget.depleted?
+      Rails.logger.warn("[LicensePhotoCropper] Gemini safety limit reached (#{budget.window}: #{budget.count}/#{budget.limit})")
+      return { box: DEFAULT_PORTRAIT_BOX, fallback: true, error: "Gemini API safety limit reached (#{budget.window}: #{budget.count}/#{budget.limit})" }
+    end
+
     model = ENV.fetch("GEMINI_MODEL", "gemini-3.5-flash-lite")
     uri = URI("https://generativelanguage.googleapis.com/v1beta/models/#{model}:generateContent?key=#{api_key}")
     encoded = Base64.strict_encode64(File.binread(file_path))
@@ -222,6 +229,8 @@ class LicensePhotoCropper
   end
 
   def post_json(uri, payload, headers: {})
+    return @http_client.call(uri, payload, headers) if @http_client
+
     http = Net::HTTP.new(uri.host, uri.port)
     http.use_ssl = true
     http.open_timeout = 5

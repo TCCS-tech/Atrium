@@ -419,6 +419,29 @@
       <div class="progress-bar <%= bar_class %>" style="width: <%= pct %>%"></div>
     </div>
 
+    <hr class="my-4">
 
+    <% gemini_day = @gemini_usage[:day] %>
+    <% gemini_pct = gemini_day[:limit] > 0 ? [ (gemini_day[:count].to_f / gemini_day[:limit] * 100).round, 100 ].min : 100 %>
+    <% gemini_bar = @gemini_usage[:depleted] ? "bg-danger" : (gemini_pct >= 80 ? "bg-warning" : "bg-success") %>
+    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2">
+      <div>
+        <span class="fw-semibold tccs-navy">Gemini API Safety Limits (Today)</span>
+        <% if @gemini_usage[:depleted] %>
+          <span class="badge bg-danger ms-1">Paused (<%= @gemini_usage[:depleted_window] %> cap reached)</span>
+        <% end %>
+      </div>
+      <div class="small">
+        Today: <strong><%= gemini_day[:count] %></strong> / <%= gemini_day[:limit] %>
+        <span class="text-muted">(auto-capture: <%= @gemini_usage[:decisions_today] %>, cropper: <%= @gemini_usage[:cropper_today] %>)</span>
+        &middot;
+        Last hr: <strong><%= @gemini_usage[:hour][:count] %></strong> / <%= @gemini_usage[:hour][:limit] %>
+        &middot;
+        Last min: <strong><%= @gemini_usage[:minute][:count] %></strong> / <%= @gemini_usage[:minute][:limit] %>
+      </div>
+    </div>
+    <div class="progress" style="height: 10px;" role="progressbar" aria-valuenow="<%= gemini_pct %>" aria-valuemin="0" aria-valuemax="100">
+      <div class="progress-bar <%= gemini_bar %>" style="width: <%= gemini_pct %>%"></div>
+    </div>
   </div>
 </div>

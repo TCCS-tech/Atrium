@@ -78,10 +78,16 @@ class LicenseFrameEvaluator
     }
   }.freeze
 
-  def self.available?
+  def self.configured?
     return false unless ENV["AUTO_CAPTURE_ENABLED"].to_s.strip.casecmp?("true")
 
     adapter_name == "mock" || (adapter_name == "gemini" && ENV["GEMINI_API_KEY"].present?)
+  end
+
+  def self.available?
+    return false unless configured?
+
+    adapter_name == "mock" || !GeminiBudget.daily_depleted?
   end
 
   def self.adapter_name
@@ -102,7 +108,7 @@ class LicenseFrameEvaluator
   def evaluate(image_bytes:, content_type: "image/jpeg")
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
-    unless self.class.available?
+    unless self.class.configured?
       return { ready: false, disabled: true, hint: nil, message: nil, scores: {}, duration_ms: 0, error: nil }
     end
 
@@ -124,6 +130,12 @@ class LicenseFrameEvaluator
   end
 
   def evaluate_with_gemini(image_bytes, content_type, started)
+    budget = GeminiBudget.reserve!(endpoint: "decisions")
+    if budget.depleted?
+      Rails.logger.warn("[LicenseFrameEvaluator] Gemini safety limit reached (#{budget.window}: #{budget.count}/#{budget.limit})")
+      return { ready: false, disabled: true, hint: nil, message: nil, scores: {}, duration_ms: elapsed_ms(started), error: "budget_exceeded" }
+    end
+
     payload = build_payload(image_bytes, content_type)
     response = post_json(URI(API_URL), payload, headers: { "x-goog-api-key" => ENV.fetch("GEMINI_API_KEY") })
 

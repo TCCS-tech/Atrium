@@ -4,11 +4,15 @@ module Kiosk
 
     # Concurrent requests must never overwrite kiosk session or flash cookies.
     before_action { request.session_options[:skip] = true }
-    rate_limit to: 15, within: 10.seconds, by: -> { session.id&.private_id || request.remote_ip },
-      with: -> { render json: { ready: false, error: "rate_limited" }, status: :too_many_requests }
+    rate_limit to: 15, within: 10.seconds, name: :burst, by: -> { session.id&.private_id || request.remote_ip },
+      with: -> { render json: { ready: false, disabled: true, error: "rate_limited" }, status: :too_many_requests }
+    rate_limit to: 25, within: 1.minute, name: :per_minute, by: -> { session.id&.private_id || request.remote_ip },
+      with: -> { render json: { ready: false, disabled: true, error: "rate_limited" }, status: :too_many_requests }
+    rate_limit to: 100, within: 1.hour, name: :per_hour, by: -> { session.id&.private_id || request.remote_ip },
+      with: -> { render json: { ready: false, disabled: true, error: "rate_limited" }, status: :too_many_requests }
 
     def create
-      unless LicenseFrameEvaluator.available?
+      unless LicenseFrameEvaluator.configured?
         render json: { ready: false, disabled: true, hint: nil, message: nil, scores: {}, duration_ms: 0, error: nil }
         return
       end

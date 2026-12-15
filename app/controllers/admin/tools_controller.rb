@@ -19,6 +19,7 @@ module Admin
         offenders: mask_api_key(ENV["OFFENDERS_IO_API_KEY"])
       }
       @offenders_usage = ApiUsageLog.monthly_offenders_summary
+      @gemini_usage = GeminiBudget.summary
       @sex_offender_check_enabled = AppSetting.sex_offender_check_enabled?
       @sex_offender_recheck_days = AppSetting.sex_offender_recheck_days
       @security_alert_sms_enabled = AppSetting.security_alert_sms_enabled?

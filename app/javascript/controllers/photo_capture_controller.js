@@ -11,8 +11,10 @@ const MAX_CAPTURE_DIMENSION = 1600
 const EVAL_MAX_DIMENSION = 640
 const GUIDE_CROP_PAD_RATIO = 0.12
 const MAX_CONSECUTIVE_ERRORS = 3
+const MAX_EVALS_PER_SESSION = 15
 const REQUEST_TIMEOUT_MS = 5000
 const SCAN_TIMEOUT_MS = 30000
+const CAMERA_IDLE_TIMEOUT_MS = 60000
 const READY_FLASH_MS = 220
 
 function jpeg(canvas, quality) {
@@ -54,8 +56,10 @@ export default class extends Controller {
 
     if (this.hasFlipPromptTarget && !this.flipPromptTarget.hidden) {
       // The barcode stream can stay attached while the visitor turns the card.
-      // Wait for confirmation before starting the preview or evaluating frames.
+      // Wait for confirmation before starting the preview or evaluating frames,
+      // and release the camera if left idle on the prompt.
       this.flipHeadingTarget.focus()
+      this.flipIdleTimer = setTimeout(() => this.releaseCamera(), CAMERA_IDLE_TIMEOUT_MS)
     } else if (this.hasPhoneTarget) {
       // A validation error returns to the profile, without reopening the camera.
       this.skipping = !this.fileInputTarget.files.length
@@ -76,6 +80,8 @@ export default class extends Controller {
 
   confirmFlip() {
     if (this.flipPromptTarget.hidden) return
+    clearTimeout(this.flipIdleTimer)
+    this.flipIdleTimer = null
     this.flipPromptTarget.hidden = true
     return this.startCamera({ automatic: true })
   }
@@ -189,6 +195,7 @@ export default class extends Controller {
 
       if (this.hasLivePreviewTarget) this.startLivePreview()
       this.snapBtnTarget.disabled = false
+      this.startCameraIdleTimer()
       if (!document.hidden && this.autoCaptureEnabledValue && this.autoCaptureUrlValue.trim()) {
         this.startAutoCapture(sessionId)
       } else {
@@ -261,6 +268,8 @@ export default class extends Controller {
     if (!this.stream || this.committing || this.videoTarget.readyState < 2) return
     const sessionId = ++this.captureSessionId
     this.stopAutoCapture()
+    clearTimeout(this.cameraIdleTimer)
+    this.cameraIdleTimer = null
     this.committing = true
     this.snapBtnTarget.disabled = true
     this.setGuideState("checking", "Taking photo…")
@@ -274,6 +283,7 @@ export default class extends Controller {
       if (sessionId !== this.captureSessionId) return
       this.committing = false
       this.snapBtnTarget.disabled = false
+      this.startCameraIdleTimer()
       this.setGuideState("coaching", "Couldn’t save photo. Tap Take Photo to retry.")
     }
   }
@@ -283,6 +293,8 @@ export default class extends Controller {
     dt.items.add(new File([blob], "license_front.jpg", { type: "image/jpeg" }))
     this.fileInputTarget.files = dt.files
     this.stopAutoCapture()
+    clearTimeout(this.cameraIdleTimer)
+    this.cameraIdleTimer = null
     this.committing = true
     this.snapBtnTarget.disabled = true
     this.setGuideState("ready", "ID captured!")
@@ -309,8 +321,26 @@ export default class extends Controller {
     this.committing = false
     cancelAnimationFrame(this.startFrame)
     clearTimeout(this.commitTimer)
+    clearTimeout(this.cameraIdleTimer)
+    clearTimeout(this.flipIdleTimer)
+    this.cameraIdleTimer = null
+    this.flipIdleTimer = null
     this.stopAutoCapture()
     this.releaseCamera()
+  }
+
+  startCameraIdleTimer() {
+    clearTimeout(this.cameraIdleTimer)
+    this.cameraIdleTimer = setTimeout(() => this.pauseCameraForInactivity(), CAMERA_IDLE_TIMEOUT_MS)
+  }
+
+  pauseCameraForInactivity() {
+    if (!this.stream || this.committing) return
+    this.stopStream()
+    this.startBtnTarget.classList.remove("d-none")
+    this.snapBtnTarget.classList.add("d-none")
+    this.setGuideState("idle", "Camera paused — tap to resume")
+    this.updateAutoStatus("Camera paused after inactivity")
   }
 
   releaseCamera() {
@@ -352,6 +382,7 @@ export default class extends Controller {
     clearInterval(this.pollTimer)
     clearTimeout(this.scanTimer)
     this.pollTimer = null
+    this.scanTimer = null
     this.request?.abort()
     this.request = null
     this.clearCandidates()
@@ -380,6 +411,9 @@ export default class extends Controller {
   autoCaptureTick(sessionId) {
     if (sessionId !== this.captureSessionId || !this.stream || this.request || document.hidden) return
     const now = performance.now()
+    if (now - this.cameraStartedAt >= SCAN_TIMEOUT_MS || this.evalCount >= MAX_EVALS_PER_SESSION) {
+      return this.useManualMode()
+    }
     if (now - this.cameraStartedAt < CAMERA_WARMUP_MS || now < this.retryAt) return
     const crop = this.currentCrop()
     if (!crop) return
@@ -418,6 +452,7 @@ export default class extends Controller {
   }
 
   async evaluateCandidate(candidate) {
+    if (this.evalCount >= MAX_EVALS_PER_SESSION) return this.useManualMode()
     const request = new AbortController()
     this.request = request
     this.setGuideState("checking", "Checking ID…")
@@ -451,13 +486,15 @@ export default class extends Controller {
         method: "POST", headers, body: formData, credentials: "same-origin", signal: request.signal
       })
       if (this.request !== request) return
-      if (response.redirected || (response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status))) {
+      if (response.redirected || (response.status >= 400 && response.status < 500 && response.status !== 408)) {
         return this.useManualMode()
       }
       if (!response.ok) throw new Error("Check unavailable")
       const data = await response.json()
       if (this.request !== request) return
-      if (data.disabled || data.error === "configuration_error") return this.useManualMode()
+      if (data.disabled || data.error === "configuration_error" || data.error === "budget_exceeded") {
+        return this.useManualMode()
+      }
       if (data.error || typeof data.ready !== "boolean") throw new Error("Invalid decision")
 
       this.consecutiveErrors = 0
@@ -466,6 +503,8 @@ export default class extends Controller {
       this.updateAutoStatus(this.lastModelStatus)
       if (data.ready) {
         this.attachPhoto(photo)
+      } else if (this.evalCount >= MAX_EVALS_PER_SESSION) {
+        this.useManualMode()
       } else {
         this.setGuideState(data.hint === "show_id" ? "idle" : "coaching", data.message || this.defaultHintText)
       }

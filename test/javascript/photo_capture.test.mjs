@@ -239,6 +239,74 @@ test("permanent configuration failures skip retries and leave manual capture ava
   assert.equal(c.fileInputTarget.files.length, 1)
 })
 
+test("rate-limited 429 response switches immediately to manual mode without retries", async t => {
+  const c = scanner(t)
+  let calls = 0
+  globalThis.fetch = () => {
+    calls++
+    return { ok: false, status: 429, json: async () => ({ ready: false, disabled: true, error: "rate_limited" }) }
+  }
+  for (let i = 1; i <= 6; i++) c.tick(i)
+  await flush()
+  assert.equal(calls, 1)
+  assert.equal(c.pollTimer, null)
+  assert.match(c.hintTarget.textContent, /Take Photo/)
+})
+
+test("budget-exceeded response switches immediately to manual mode without retries", async t => {
+  const c = scanner(t)
+  let calls = 0
+  globalThis.fetch = () => {
+    calls++
+    return decision({ ready: false, disabled: true, error: "budget_exceeded" })
+  }
+  for (let i = 1; i <= 6; i++) c.tick(i)
+  await flush()
+  assert.equal(calls, 1)
+  assert.equal(c.pollTimer, null)
+  assert.match(c.hintTarget.textContent, /Take Photo/)
+})
+
+test("auto-capture stops after the per-session evaluation cap even before the 30s timeout", async t => {
+  const c = scanner(t)
+  let calls = 0
+  globalThis.fetch = () => {
+    calls++
+    return decision({ ready: false, hint: "move_closer", message: "Move closer" })
+  }
+  // Alternate texture so sceneDiff triggers evaluations every 800ms (4 ticks).
+  for (let i = 1; i <= 80; i++) {
+    c.tick(i, { texture: (Math.floor(i / 4) % 2) * 60 })
+    await flush()
+  }
+  assert.equal(calls, 15)
+  assert.equal(c.pollTimer, null)
+  assert.match(c.hintTarget.textContent, /Take Photo/)
+})
+
+test("a forgotten flip-prompt camera is released after 60 seconds of inactivity", t => {
+  const { c, track } = flipScreen(t)
+  t.mock.timers.tick(60000)
+  assert.equal(track.stop.mock.callCount(), 1)
+  assert.equal(c.videoTarget.srcObject, null)
+})
+
+test("inactivity pauses the active camera after 60 seconds and restores the resume button", async t => {
+  const c = frontScanner(t)
+  c.stopStream()
+  let stopped = 0
+  const fresh = { active: true, getTracks: () => [{ stop() { stopped++ } }] }
+  navigator.mediaDevices.getUserMedia = async () => fresh
+  c.videoTarget.play = async () => {}
+  await c.startCamera({ automatic: true })
+  assert.equal(c.stream, fresh)
+  t.mock.timers.tick(60000)
+  assert.equal(stopped, 1)
+  assert.equal(c.stream, null)
+  assert.equal(c.startBtnTarget.classList.contains("d-none"), false)
+  assert.equal(c.snapBtnTarget.classList.contains("d-none"), true)
+})
+
 test("a stable card is rechecked after show_id, then a hidden tab stops further checks", async t => {
   const c = scanner(t)
   let calls = 0

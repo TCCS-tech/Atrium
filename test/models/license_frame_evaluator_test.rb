@@ -182,6 +182,34 @@ class LicenseFrameEvaluatorTest < ActiveSupport::TestCase
     assert result[:disabled]
   end
 
+  test "blocks Gemini call when safety budget is depleted" do
+    orig_minute = ENV["GEMINI_MAX_CALLS_PER_MINUTE"]
+    ENV["GEMINI_MAX_CALLS_PER_MINUTE"] = "0"
+
+    called = false
+    fake_http = ->(*) { called = true; {} }
+    result = LicenseFrameEvaluator.new(http_client: fake_http).evaluate(image_bytes: "bytes")
+
+    assert_not called
+    assert_not result[:ready]
+    assert result[:disabled]
+    assert_equal "budget_exceeded", result[:error]
+  ensure
+    ENV["GEMINI_MAX_CALLS_PER_MINUTE"] = orig_minute
+  end
+
+  test "availability disables gemini auto-capture when daily budget is exhausted" do
+    orig_day = ENV["GEMINI_MAX_CALLS_PER_DAY"]
+    ENV["GEMINI_MAX_CALLS_PER_DAY"] = "0"
+
+    assert_not LicenseFrameEvaluator.available?
+
+    ENV["AUTO_CAPTURE_ADAPTER"] = "mock"
+    assert LicenseFrameEvaluator.available?
+  ensure
+    ENV["GEMINI_MAX_CALLS_PER_DAY"] = orig_day
+  end
+
   private
 
   def evaluate_answers(overrides)
