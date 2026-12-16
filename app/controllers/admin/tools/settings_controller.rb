@@ -18,14 +18,6 @@ module Admin
           return
         end
 
-        if params.key?(:kiosk_access_code)
-          code = params[:kiosk_access_code].to_s.strip
-          AppSetting.set_kiosk_access_code!(code)
-          msg = code.present? ? "Self-serve kiosk access code updated." : "Self-serve kiosk QR access disabled."
-          redirect_to admin_tools_path, notice: msg
-          return
-        end
-
         if params.key?(:security_alert_sms_enabled)
           enabled = ActiveModel::Type::Boolean.new.cast(params[:security_alert_sms_enabled])
           AppSetting.set_security_alert_sms!(enabled)

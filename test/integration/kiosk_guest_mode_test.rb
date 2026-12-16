@@ -120,26 +120,55 @@ class KioskGuestModeTest < ActionDispatch::IntegrationTest
     AppSetting.set_kiosk_access_code!(nil)
   end
 
-  test "admin entering kiosk mode is locked into user kiosk mode until signing out" do
+  test "admin can manage kiosk QR access on /kiosk_admin and open a location in kiosk mode" do
     post dev_login_path(role: "admin")
     admin = User.find_by!(email: "admin@tccs.org")
 
     get admin_root_path
     assert_response :success
-    assert_select "form[action='#{enter_kiosk_mode_session_path}'] button[data-turbo-confirm*='Are you sure you want to enter Kiosk Mode?']", text: "Kiosk"
+    assert_select "a.nav-link[href='#{kiosk_admin_path}']", text: "Kiosk"
 
-    post enter_kiosk_mode_session_path
-    assert_redirected_to kiosk_root_path
+    get kiosk_admin_path
+    assert_response :success
+    assert_includes response.body, "Kiosk Admin"
+    assert_includes response.body, "Self-Serve Kiosk QR Access"
+    assert_not_includes response.body, "kiosk-pwa-hide-nav"
+    assert_select "a.nav-link.active[href='#{kiosk_admin_path}']", text: "Kiosk"
+
+    patch kiosk_admin_path, params: { kiosk_access_code: "123abc" }
+    assert_redirected_to kiosk_admin_path
+    assert_equal "123abc", AppSetting.kiosk_access_code
 
     follow_redirect!
     assert_response :success
-    assert_includes response.body, "Visitor Kiosk"
-    assert_includes response.body, "Staff Sign Out (Front Desk Admin)"
+    assert_select "[data-controller='qr-code'][data-qr-code-logo-value='/icon-512.png']", count: Visit::LOCATIONS.size
+    Visit::LOCATIONS.each do |loc|
+      assert_select "form[action='#{enter_kiosk_mode_session_path(location: loc)}'] button[data-turbo-confirm*='Are you sure you want to enter Kiosk Mode']", text: /Open/
+    end
+
+    post enter_kiosk_mode_session_path(location: "secondary")
+    assert_redirected_to kiosk_root_path(location: "secondary")
+    assert_nil session[:user_id]
+
+    follow_redirect!
+    assert_response :success
+    assert_includes response.body, "Self-Serve Visitor Check-In"
+    assert_includes response.body, "Admin Sign In"
+    assert_not_includes response.body, "Staff Sign Out"
     assert_not_includes response.body, "navbar-toggler"
     assert_not_includes response.body, "Dashboard"
 
+    get new_kiosk_check_in_path
+    assert_response :success
+    assert_includes response.body, 'data-kiosk-location-initial-value="secondary"'
+    assert_includes response.body, "<span>Secondary</span>"
+    assert_not_includes response.body, "<select"
+
     # Admin pages and root redirect back to kiosk while in kiosk mode
     get admin_root_path
+    assert_redirected_to kiosk_root_path
+
+    get kiosk_admin_path
     assert_redirected_to kiosk_root_path
 
     get admin_tools_path
@@ -151,13 +180,21 @@ class KioskGuestModeTest < ActionDispatch::IntegrationTest
     # Admin's DB role is untouched
     assert admin.reload.admin?
 
-    # Signing out exits kiosk mode cleanly
-    delete session_path
-    assert_redirected_to new_session_path
+    # Clicking Admin Sign In shows the sign-in screen because the user was signed out
+    get new_session_path(staff: 1)
+    assert_response :success
 
     # Signing back in restores normal admin access
     post dev_login_path(role: "admin")
     get admin_root_path
     assert_response :success
+  ensure
+    AppSetting.set_kiosk_access_code!(nil)
+  end
+
+  test "non-admin user cannot access /kiosk_admin" do
+    post dev_login_path(role: "user")
+    get kiosk_admin_path
+    assert_redirected_to kiosk_root_path
   end
 end

@@ -47,6 +47,8 @@ Rails.application.routes.draw do
 
   get "/alerts/:token", to: "security_alerts#show", as: :security_alert
 
+  resource :kiosk_admin, only: %i[show update], controller: "admin/kiosk_admins"
+
   namespace :admin do
     root "dashboard#show"
     resources :visits, only: %i[index show] do

@@ -5,7 +5,7 @@ module Authentication
     before_action :resume_session
     before_action :accept_kiosk_access_code
     before_action :require_authentication
-    helper_method :current_user, :signed_in?, :kiosk_guest_mode?, :kiosk_code_session?, :kiosk_mode_session?, :admin_session?
+    helper_method :current_user, :signed_in?, :kiosk_guest_mode?, :kiosk_code_session?, :admin_session?
   end
 
   class_methods do
@@ -46,12 +46,8 @@ module Authentication
     !signed_in? && kiosk_code_session?
   end
 
-  def kiosk_mode_session?
-    signed_in? && ActiveModel::Type::Boolean.new.cast(session[:kiosk_mode]) == true
-  end
-
   def admin_session?
-    signed_in? && current_user.can_access_admin? && !kiosk_mode_session?
+    signed_in? && current_user.can_access_admin?
   end
 
   def require_authentication
@@ -78,7 +74,7 @@ module Authentication
     return if admin_session?
 
     if current_user&.can_access_kiosk? || kiosk_guest_mode?
-      redirect_to kiosk_root_path, alert: (kiosk_guest_mode? || kiosk_mode_session? ? nil : "Admin access is required for that page.")
+      redirect_to kiosk_root_path, alert: (kiosk_guest_mode? ? nil : "Admin access is required for that page.")
     elsif signed_in?
       redirect_to access_pending_path
     else

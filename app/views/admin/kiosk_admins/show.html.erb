@@ -1,0 +1,126 @@
+<% content_for :title, "Kiosk Admin — Atrium Admin" %>
+
+<div class="container py-4" style="max-width: 980px;">
+  <div class="mb-4">
+    <h1 class="h3 fw-bold tccs-navy mb-1">Kiosk Admin</h1>
+    <p class="text-muted small mb-0">
+      Manage self-serve kiosk QR access and launch location kiosks in Kiosk Mode.
+    </p>
+  </div>
+
+  <!-- Self-Serve Kiosk QR Code Access -->
+  <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <h2 class="h5 fw-bold tccs-navy mb-0">Self-Serve Kiosk QR Access</h2>
+          <% if @kiosk_access_code.present? %>
+            <span class="badge bg-success">Enabled</span>
+          <% else %>
+            <span class="badge bg-secondary">Disabled</span>
+          <% end %>
+        </div>
+        <div class="small text-muted">
+          Visitors scanning a campus QR code can sign in on their own phone without seeing Admin or other app pages.
+        </div>
+      </div>
+
+      <% if @kiosk_access_code.present? %>
+        <div class="d-flex align-items-center gap-2">
+          <span class="small text-muted">Code: <code class="bg-light border rounded px-2 py-1 text-dark"><%= @kiosk_access_code %></code></span>
+          <button type="button"
+                  class="btn btn-sm btn-outline-secondary"
+                  data-bs-toggle="collapse"
+                  data-bs-target="#kioskCodeEditor"
+                  aria-expanded="false"
+                  aria-controls="kioskCodeEditor">
+            Change Code
+          </button>
+        </div>
+      <% end %>
+    </div>
+
+    <div class="collapse <%= "show" if @kiosk_access_code.blank? %>" id="kioskCodeEditor">
+      <div class="mt-3 p-3 rounded-3 border <%= @kiosk_access_code.present? ? 'bg-warning-subtle border-warning-subtle' : 'bg-light' %>">
+        <% if @kiosk_access_code.present? %>
+          <div class="small fw-semibold text-warning-emphasis mb-2">
+            Warning: Changing or clearing this code will immediately invalidate all previously printed QR codes.
+          </div>
+        <% else %>
+          <div class="small text-muted mb-2">
+            Set an access code to enable self-serve kiosk QR codes for each location.
+          </div>
+        <% end %>
+
+        <%= form_with url: kiosk_admin_path,
+              method: :patch,
+              class: "d-flex flex-wrap align-items-center gap-2",
+              data: {
+                controller: "kiosk-code-confirm",
+                kiosk_code_confirm_current_value: @kiosk_access_code.to_s,
+                action: "submit->kiosk-code-confirm#confirm"
+              } do |f| %>
+          <%= f.text_field :kiosk_access_code,
+                value: @kiosk_access_code,
+                class: "form-control form-control-sm",
+                style: "width: 200px;",
+                placeholder: "e.g. 123abc",
+                data: { kiosk_code_confirm_target: "input" } %>
+          <%= f.submit(@kiosk_access_code.present? ? "Update Code" : "Enable QR Access", class: "btn btn-sm btn-tccs-primary px-3") %>
+          <% if @kiosk_access_code.present? %>
+            <button type="button"
+                    class="btn btn-sm btn-outline-secondary"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#kioskCodeEditor">
+              Cancel
+            </button>
+            <span class="small text-muted ms-1">Leave blank to disable.</span>
+          <% end %>
+        <% end %>
+      </div>
+    </div>
+
+    <% if @kiosk_access_code.present? %>
+      <div class="mt-3 pt-3 border-top">
+        <div class="small text-muted mb-3">Scan with a phone camera, download to print lobby/gate signage, or click Open to launch that location in Kiosk Mode:</div>
+        <div class="row g-3">
+          <% Visit::LOCATIONS.each do |loc| %>
+            <% qr_url = kiosk_root_url(code: @kiosk_access_code, location: loc) %>
+            <div class="col-12 col-md-4">
+              <div class="border rounded-4 p-3 text-center bg-light h-100 d-flex flex-column align-items-center justify-content-between"
+                   data-controller="qr-code"
+                   data-qr-code-url-value="<%= qr_url %>"
+                   data-qr-code-filename-value="atrium-qr-<%= loc %>.png"
+                   data-qr-code-logo-value="/icon-512.png">
+                <div class="fw-bold tccs-navy text-capitalize mb-2"><%= loc %></div>
+                <img data-qr-code-target="image"
+                     class="img-fluid rounded-3 border bg-white p-1 mb-2 d-none"
+                     style="width: 180px; height: 180px;"
+                     alt="<%= loc.titleize %> Kiosk QR Code">
+                <div class="w-100">
+                  <code class="user-select-all d-block small text-truncate bg-white border rounded px-2 py-1 mb-2" title="<%= qr_url %>"><%= qr_url %></code>
+                  <div class="d-flex justify-content-center gap-2">
+                    <a data-qr-code-target="download" class="btn btn-sm btn-outline-primary d-none">Download PNG</a>
+                    <%= button_to enter_kiosk_mode_session_path(location: loc),
+                          method: :post,
+                          form: { class: "d-inline" },
+                          data: { turbo_confirm: "Are you sure you want to enter Kiosk Mode for #{loc.titleize}? You will be signed out and will need to sign back in to return to Admin." },
+                          class: "btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1",
+                          title: "Open #{loc.titleize} kiosk in Kiosk Mode" do %>
+                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                        <polyline points="15 3 21 3 21 9"/>
+                        <line x1="10" y1="14" x2="21" y2="3"/>
+                      </svg>
+                      <span>Open</span>
+                    <% end %>
+                  </div>
+                </div>
+              </div>
+            </div>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+  </div>
+</div>

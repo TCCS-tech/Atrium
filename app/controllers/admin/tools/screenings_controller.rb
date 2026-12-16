@@ -30,7 +30,6 @@ module Admin
         @gemini_usage = GeminiBudget.summary
         @sex_offender_check_enabled = AppSetting.sex_offender_check_enabled?
         @security_alert_sms_enabled = AppSetting.security_alert_sms_enabled?
-        @kiosk_access_code = AppSetting.kiosk_access_code
         @security_contacts = SecurityContact.alphabetical
         @oneroster_stats = {
           configured: Oneroster::Client.new.configured?,

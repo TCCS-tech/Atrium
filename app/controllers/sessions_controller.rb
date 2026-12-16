@@ -47,8 +47,22 @@ class SessionsController < ApplicationController
   end
 
   def enter_kiosk_mode
-    session[:kiosk_mode] = true
-    redirect_to kiosk_root_path
+    code = AppSetting.kiosk_access_code
+    if code.blank?
+      redirect_to kiosk_admin_path, alert: "Set a kiosk access code before entering Kiosk Mode."
+      return
+    end
+
+    loc = params[:location].to_s.strip.downcase
+    terminate_session
+    session[:kiosk_guest_code] = code
+
+    if Visit::LOCATIONS.include?(loc)
+      session[:kiosk_location] = loc
+      redirect_to kiosk_root_path(location: loc)
+    else
+      redirect_to kiosk_root_path
+    end
   end
 
   def destroy
@@ -59,9 +73,7 @@ class SessionsController < ApplicationController
   private
 
   def after_sign_in_path_for(user)
-    if kiosk_mode_session?
-      kiosk_root_path
-    elsif user.can_access_admin?
+    if user.can_access_admin?
       admin_root_path
     elsif user.can_access_kiosk?
       kiosk_root_path
