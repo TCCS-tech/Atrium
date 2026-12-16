@@ -18,8 +18,12 @@
 
     <%= yield :head %>
 
-    <link rel="icon" href="/icon.svg" type="image/svg+xml">
-    <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+    <% if Rails.env.development? %>
+      <link rel="icon" href="/icon-dev.svg" type="image/svg+xml">
+    <% else %>
+      <link rel="icon" href="/icon.svg" type="image/svg+xml">
+      <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+    <% end %>
     <link rel="apple-touch-icon" href="/icon-192.png" sizes="192x192">
     <meta name="msapplication-TileColor" content="#17324d">
     <meta name="msapplication-TileImage" content="/icon-192.png">
