@@ -38,7 +38,11 @@ module Api
       last_ping_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
       loop do
+        break if PrintJobNotifier.shutting_down?
+
         event = queue.pop(timeout: wait_timeout)
+        break if event == :shutdown || PrintJobNotifier.shutting_down?
+
         if event
           sse_write("print_job", event)
         else

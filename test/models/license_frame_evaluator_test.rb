@@ -59,7 +59,7 @@ class LicenseFrameEvaluatorTest < ActiveSupport::TestCase
 
     assert_equal LicenseFrameEvaluator::API_URL, captured[:uri]
     assert_equal "test-gemini-key", captured[:headers]["x-goog-api-key"]
-    assert_equal "gemini-decision-1", captured[:payload][:model]
+    assert_equal "gemini-decision-2", captured[:payload][:model]
     assert_equal "image", captured[:payload][:input][0][:type]
     assert_equal "image/jpeg", captured[:payload][:input][0][:mime_type]
     assert_equal Base64.strict_encode64("fake-jpeg-bytes"), captured[:payload][:input][0][:data]

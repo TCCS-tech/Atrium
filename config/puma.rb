@@ -46,3 +46,20 @@ end
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
 # In other environments, only set the PID file if requested.
 pidfile ENV["PIDFILE"] if ENV["PIDFILE"]
+
+# Ensure open print-agent SSE streams close immediately on Ctrl-C / SIGTERM
+# so Puma shuts down cleanly without hanging.
+force_shutdown_after 5
+
+on_booted do
+  %w[INT TERM].each do |sig|
+    previous_trap = Signal.trap(sig) do
+      Thread.new { PrintJobNotifier.shutdown! } if defined?(PrintJobNotifier)
+      previous_trap.call if previous_trap.respond_to?(:call)
+    end
+  end
+end
+
+before_worker_shutdown do
+  PrintJobNotifier.shutdown! if defined?(PrintJobNotifier)
+end

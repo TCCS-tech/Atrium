@@ -3,7 +3,7 @@ require "json"
 require "net/http"
 require "uri"
 
-# Evaluates a live camera frame via Google's Gemini Decisions API (gemini-decision-1)
+# Evaluates a live camera frame via Google's Gemini Decisions API (gemini-decision-2)
 # to decide whether the front of a driver's license is framed, sharp, and ready for auto-capture.
 class LicenseFrameEvaluator
   API_URL = "https://generativelanguage.googleapis.com/v1beta/decisions".freeze

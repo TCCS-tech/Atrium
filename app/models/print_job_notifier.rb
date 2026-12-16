@@ -20,6 +20,14 @@ class PrintJobNotifier
       instance.unsubscribe(location, queue)
     end
 
+    def shutdown!
+      instance.shutdown!
+    end
+
+    def shutting_down?
+      instance.shutting_down?
+    end
+
     def instance
       @instance ||= new
     end
@@ -29,6 +37,17 @@ class PrintJobNotifier
     @mutex = Mutex.new
     @subscribers = Hash.new { |h, k| h[k] = Set.new }
     @listener_thread = nil
+    @shutting_down = false
+  end
+
+  def shutting_down?
+    @shutting_down
+  end
+
+  def shutdown!
+    @shutting_down = true
+    queues = @mutex.synchronize { @subscribers.values.flat_map(&:to_a) }
+    queues.each { |q| q << :shutdown }
   end
 
   def notify(location:, job_id:)
@@ -91,15 +110,15 @@ class PrintJobNotifier
   end
 
   def listen_loop
-    loop do
+    until @shutting_down
       conn = nil
       begin
         conn = open_pg_connection
         conn.exec("LISTEN #{CHANNEL}")
         Rails.logger.info("[PrintJobNotifier] Listening on PostgreSQL channel #{CHANNEL}")
 
-        loop do
-          conn.wait_for_notify(5) do |_channel, _pid, payload|
+        until @shutting_down
+          conn.wait_for_notify(2) do |_channel, _pid, payload|
             parsed = JSON.parse(payload)
             dispatch_local(parsed)
           rescue JSON::ParserError => e
@@ -107,6 +126,8 @@ class PrintJobNotifier
           end
         end
       rescue StandardError => e
+        break if @shutting_down
+
         Rails.logger.warn("[PrintJobNotifier] Listener disconnected (#{e.message}), retrying in 3s")
         sleep 3
       ensure
