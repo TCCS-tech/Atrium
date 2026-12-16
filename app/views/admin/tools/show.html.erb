@@ -21,26 +21,63 @@
           <% end %>
         </div>
         <div class="small text-muted">
-          Visitors scanning a QR code with this access code can sign in on their own phone without seeing Admin or other app pages. Clear the code to disable.
+          Visitors scanning a campus QR code can sign in on their own phone without seeing Admin or other app pages.
         </div>
       </div>
 
-      <%= form_with url: admin_tools_settings_path,
-            method: :patch,
-            class: "d-flex align-items-center gap-2",
-            data: {
-              controller: "kiosk-code-confirm",
-              kiosk_code_confirm_current_value: @kiosk_access_code.to_s,
-              action: "submit->kiosk-code-confirm#confirm"
-            } do |f| %>
-        <%= f.text_field :kiosk_access_code,
-              value: @kiosk_access_code,
-              class: "form-control form-control-sm",
-              style: "width: 180px;",
-              placeholder: "e.g. 123abc",
-              data: { kiosk_code_confirm_target: "input" } %>
-        <%= f.submit "Save Code", class: "btn btn-sm btn-tccs-primary px-3" %>
+      <% if @kiosk_access_code.present? %>
+        <div class="d-flex align-items-center gap-2">
+          <span class="small text-muted">Code: <code class="bg-light border rounded px-2 py-1 text-dark"><%= @kiosk_access_code %></code></span>
+          <button type="button"
+                  class="btn btn-sm btn-outline-secondary"
+                  data-bs-toggle="collapse"
+                  data-bs-target="#kioskCodeEditor"
+                  aria-expanded="false"
+                  aria-controls="kioskCodeEditor">
+            Change Code
+          </button>
+        </div>
       <% end %>
+    </div>
+
+    <div class="collapse <%= "show" if @kiosk_access_code.blank? %>" id="kioskCodeEditor">
+      <div class="mt-3 p-3 rounded-3 border <%= @kiosk_access_code.present? ? 'bg-warning-subtle border-warning-subtle' : 'bg-light' %>">
+        <% if @kiosk_access_code.present? %>
+          <div class="small fw-semibold text-warning-emphasis mb-2">
+            Warning: Changing or clearing this code will immediately invalidate all previously printed QR codes.
+          </div>
+        <% else %>
+          <div class="small text-muted mb-2">
+            Set an access code to enable self-serve kiosk QR codes for each location.
+          </div>
+        <% end %>
+
+        <%= form_with url: admin_tools_settings_path,
+              method: :patch,
+              class: "d-flex flex-wrap align-items-center gap-2",
+              data: {
+                controller: "kiosk-code-confirm",
+                kiosk_code_confirm_current_value: @kiosk_access_code.to_s,
+                action: "submit->kiosk-code-confirm#confirm"
+              } do |f| %>
+          <%= f.text_field :kiosk_access_code,
+                value: @kiosk_access_code,
+                class: "form-control form-control-sm",
+                style: "width: 200px;",
+                placeholder: "e.g. 123abc",
+                data: { kiosk_code_confirm_target: "input" } %>
+          <%= f.submit(@kiosk_access_code.present? ? "Update Code" : "Enable QR Access", class: "btn btn-sm btn-tccs-primary px-3") %>
+          <% if @kiosk_access_code.present? %>
+            <button type="button"
+                    class="btn btn-sm btn-outline-secondary"
+                    data-bs-toggle="collapse"
+                    data-bs-target="#kioskCodeEditor">
+              Cancel
+            </button>
+            <span class="small text-muted ms-1">Leave blank to disable.</span>
+          <% end %>
+        <% end %>
+      </div>
     </div>
 
     <% if @kiosk_access_code.present? %>

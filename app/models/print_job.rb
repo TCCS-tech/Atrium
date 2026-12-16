@@ -1,6 +1,7 @@
 class PrintJob < ApplicationRecord
   STATUSES = %w[pending claimed printed failed expired].freeze
   STALE_AFTER = 5.minutes
+  MAX_HISTORY = 100
 
   enum :status, STATUSES.index_by(&:itself), default: "pending"
 
@@ -55,6 +56,13 @@ class PrintJob < ApplicationRecord
     end
   end
 
+  def self.prune!(keep: MAX_HISTORY)
+    keep_ids = order(created_at: :desc, id: :desc).limit(keep).pluck(:id)
+    return 0 if keep_ids.size < keep
+
+    where.not(status: %w[pending claimed]).where.not(id: keep_ids).delete_all
+  end
+
   def mark_printed!
     update!(status: "printed", printed_at: Time.zone.now, error_message: nil)
     visit&.mark_badge_printed!
@@ -72,5 +80,6 @@ class PrintJob < ApplicationRecord
 
   def notify_agents
     PrintJobNotifier.notify(location: location, job_id: id)
+    self.class.prune!
   end
 end

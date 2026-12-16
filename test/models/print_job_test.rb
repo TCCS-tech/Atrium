@@ -87,6 +87,17 @@ class PrintJobTest < ActiveSupport::TestCase
     end
   end
 
+  test "prune! keeps only the newest finished jobs and never deletes pending jobs" do
+    5.times { PrintJob.create!(visit: @visit, location: "elementary", status: "printed") }
+    pending_job = PrintJob.create!(visit: @visit, location: "elementary", status: "pending")
+
+    deleted = PrintJob.prune!(keep: 3)
+
+    assert_equal 3, deleted
+    assert_equal 3, PrintJob.count
+    assert PrintJob.exists?(pending_job.id)
+  end
+
   private
 
   def with_agent_adapter
