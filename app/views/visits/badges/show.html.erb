@@ -2,26 +2,53 @@
 <% content_for :hide_navbar, true %>
 <% content_for :hide_flash, true %>
 
-<div class="py-4 px-3" data-controller="badge-print" data-badge-print-auto-value="<%= params[:auto_print] == '1' %>">
-  <div class="d-flex justify-content-center gap-2 mb-4 d-print-none">
-    <button type="button" data-action="badge-print#print" class="btn btn-tccs-primary btn-lg px-4">
-      Print Badge (Brother 62mm)
-    </button>
+<% auto_browser_print = params[:auto_print] == "1" && !BadgePrinter.agent_mode? %>
+<div class="py-4 px-3" data-controller="badge-print" data-badge-print-auto-value="<%= auto_browser_print %>">
+  <div class="d-flex flex-wrap justify-content-center align-items-center gap-2 mb-4 d-print-none">
+    <% if BadgePrinter.agent_mode? %>
+      <%= form_with url: visit_badge_path(@visit), method: :post, class: "d-flex align-items-center gap-2" do |f| %>
+        <%= f.select :location,
+              Visit::LOCATIONS.map { |loc| [ loc.titleize, loc ] },
+              { selected: @visit.location || Visit::LOCATIONS.first },
+              class: "form-select form-select-lg",
+              style: "width: auto;" %>
+        <%= f.submit "Send to Printer", class: "btn btn-tccs-primary btn-lg px-4" %>
+      <% end %>
+      <%= link_to "Download PDF (DK-1234)", visit_badge_path(@visit, format: :pdf), target: "_blank", class: "btn btn-outline-primary btn-lg" %>
+      <button type="button" data-action="badge-print#print" class="btn btn-outline-secondary btn-lg">
+        Browser Print
+      </button>
+    <% else %>
+      <button type="button" data-action="badge-print#print" class="btn btn-tccs-primary btn-lg px-4">
+        Print Badge (DK-1234 60×86mm)
+      </button>
+      <%= link_to "Download PDF", visit_badge_path(@visit, format: :pdf), target: "_blank", class: "btn btn-outline-primary btn-lg" %>
+    <% end %>
     <button type="button" onclick="window.close()" class="btn btn-outline-secondary btn-lg">
       Close
     </button>
   </div>
+
+  <% if flash[:notice].present? %>
+    <div class="alert alert-success text-center mx-auto mb-3 d-print-none" style="max-width: 480px;">
+      <%= flash[:notice] %>
+    </div>
+  <% elsif flash[:alert].present? %>
+    <div class="alert alert-danger text-center mx-auto mb-3 d-print-none" style="max-width: 480px;">
+      <%= flash[:alert] %>
+    </div>
+  <% end %>
 
   <div class="visitor-badge-card shadow">
     <div class="visitor-badge-header d-flex justify-content-between align-items-center">
       <div class="d-flex align-items-center gap-2">
         <%= image_tag "tccs-logo.png", style: "height: 30px; width: auto; background: #fff; border-radius: 4px; padding: 2px;", alt: "TCCS" %>
         <div>
-          <div class="fw-bold" style="font-size: 0.9rem; letter-spacing: 0.03em;">TRI-CITY CHRISTIAN SCHOOL</div>
-          <div style="font-size: 0.68rem; opacity: 0.85;">CAMPUS VISITOR PASS</div>
+          <div class="fw-bold" style="font-size: 0.82rem; letter-spacing: 0.03em;">TRI-CITY CHRISTIAN SCHOOL</div>
+          <div style="font-size: 0.65rem; opacity: 0.85;">CAMPUS VISITOR PASS</div>
         </div>
       </div>
-      <span class="badge bg-danger text-uppercase" style="font-size: 0.72rem;"><%= @visit.visitor.user_type %></span>
+      <span class="badge bg-danger text-uppercase" style="font-size: 0.68rem;"><%= @visit.visitor.user_type %></span>
     </div>
 
     <div class="p-3 d-flex gap-3 align-items-center">
@@ -36,14 +63,14 @@
       </div>
 
       <div class="flex-grow-1 overflow-hidden">
-        <div class="fw-bold tccs-navy text-truncate" style="font-size: 1.25rem; line-height: 1.15;">
+        <div class="fw-bold tccs-navy text-truncate" style="font-size: 1.15rem; line-height: 1.15;">
           <%= @visit.visitor.full_name %>
         </div>
         <% if @visit.visitor.company.present? %>
           <div class="text-muted text-truncate small mb-2"><%= @visit.visitor.company %></div>
         <% end %>
 
-        <div class="mt-2 pt-2 border-top" style="font-size: 0.8rem;">
+        <div class="mt-2 pt-2 border-top" style="font-size: 0.78rem;">
           <div class="fw-bold text-dark">
             <%= (@visit.checked_in_at || @visit.created_at).strftime("%a, %b %-d, %Y") %>
           </div>

@@ -25,7 +25,7 @@ class Visit::CheckIn
       SecurityAlertNotifier.notify(visit)
       visit
     else
-      @visitor.visits.create!(
+      visit = @visitor.visits.create!(
         status: "checked_in",
         location: @location,
         checked_in_at: Time.zone.now,
@@ -33,6 +33,8 @@ class Visit::CheckIn
         sex_offender_raw_response: screening.sex_offender_raw_response,
         blackbaud_students: blackbaud_students
       )
+      BadgePrinter.auto_print(visit)
+      visit
     end
   end
 

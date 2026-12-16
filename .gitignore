@@ -28,3 +28,5 @@
 /config/*.key
 
 _private
+/print-agent/dist
+/print-agent/config.json

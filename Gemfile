@@ -40,6 +40,8 @@ gem "image_processing", "~> 2.0", ">= 2.0.3"
 gem "ruby-vips"
 # Store Active Storage blobs directly in PostgreSQL
 gem "active_storage_db"
+# Generate Brother QL DK-1234 (86mm x 60mm) visitor badge PDFs
+gem "prawn", "~> 2.5"
 
 # Google SSO authentication
 gem "omniauth", "~> 2.1"

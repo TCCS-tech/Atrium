@@ -12,8 +12,10 @@ module Admin
         photo_cropper: LicensePhotoCropper.current_adapter,
         sex_offender: SexOffenderRegistry.new.send(:adapter_name),
         sms: SmsGateway.new.send(:adapter_name),
-        badge_printer: BadgePrinter.new.send(:adapter_name)
+        badge_printer: BadgePrinter.adapter_name
       }
+      @print_agents = PrintAgent.status_by_location
+      @recent_print_jobs = PrintJob.includes(visit: :visitor).recent.limit(8)
       @api_keys = {
         gemini: mask_api_key(ENV["GEMINI_API_KEY"]),
         offenders: mask_api_key(ENV["OFFENDERS_IO_API_KEY"])

@@ -160,7 +160,11 @@
               <td class="small"><%= visit.checked_out_at ? visit.checked_out_at.strftime("%b %-d, %Y %-I:%M %p") : "—" %></td>
               <td class="small text-muted"><%= [ visit.alert_reason.present? ? visit.alert_reason_label : nil, visit.override_note ].compact_blank.join(" — ").presence || "—" %></td>
               <td class="text-end pe-4">
-                <%= link_to "Reprint", visit_badge_path(visit, auto_print: 1), target: "_blank", class: "btn btn-sm btn-outline-primary" %>
+                <% if BadgePrinter.agent_mode? && visit.location.present? %>
+                  <%= button_to "Reprint", visit_badge_path(visit), method: :post, class: "btn btn-sm btn-outline-primary d-inline-block", form_class: "d-inline" %>
+                <% else %>
+                  <%= link_to "Reprint", visit_badge_path(visit, auto_print: 1), target: "_blank", class: "btn btn-sm btn-outline-primary" %>
+                <% end %>
               </td>
             </tr>
           <% end %>

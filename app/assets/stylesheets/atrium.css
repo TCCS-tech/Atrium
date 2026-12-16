@@ -2204,10 +2204,10 @@ body {
   border-radius: 0.75rem;
 }
 
-/* Brother QL 62mm x 100mm Visitor Badge Print Layout */
+/* Brother QL DK-1234 60mm x 86mm (landscape 86mm x 60mm) Visitor Badge Print Layout */
 .visitor-badge-card {
-  width: 3.9in;
-  min-height: 2.4in;
+  width: 3.39in;
+  min-height: 2.36in;
   background: #fff;
   border: 2px solid var(--tccs-navy);
   border-radius: 10px;
@@ -2223,8 +2223,8 @@ body {
 }
 
 .visitor-badge-photo {
-  width: 1.05in;
-  height: 1.25in;
+  width: 0.95in;
+  height: 1.18in;
   object-fit: cover;
   border: 2px solid var(--tccs-navy);
   border-radius: 6px;
@@ -2232,7 +2232,7 @@ body {
 
 @media print {
   @page {
-    size: 100mm 62mm;
+    size: 86mm 60mm;
     margin: 0;
   }
 
@@ -2243,8 +2243,8 @@ body {
   }
 
   .visitor-badge-card {
-    width: 100mm;
-    height: 62mm;
+    width: 86mm;
+    height: 60mm;
     border: none;
     border-radius: 0;
     box-shadow: none !important;

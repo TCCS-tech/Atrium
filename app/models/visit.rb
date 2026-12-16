@@ -11,6 +11,7 @@ class Visit < ApplicationRecord
   belongs_to :visitor, class_name: "User", inverse_of: :visits
   belongs_to :checked_out_by, class_name: "User", optional: true
   belongs_to :overridden_by, class_name: "User", optional: true
+  has_many :print_jobs, dependent: :destroy
 
   validates :checkout_method, inclusion: { in: CHECKOUT_METHODS }, allow_blank: true
   validates :location, inclusion: { in: LOCATIONS }, allow_blank: true
@@ -62,6 +63,7 @@ class Visit < ApplicationRecord
       overridden_at: Time.zone.now,
       override_note: note.presence
     )
+    BadgePrinter.auto_print(self)
   end
 
   def deny!(admin:, note: nil)

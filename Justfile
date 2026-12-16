@@ -63,6 +63,18 @@ test-system:
 lint:
     mise exec -- bin/rubocop
 
+# Run Go print agent tests
+print-agent-test:
+    cd print-agent && mise exec -- go test -v ./...
+
+# Build Go print agent for Windows (64-bit)
+print-agent-build-windows:
+    cd print-agent && GOOS=windows GOARCH=amd64 mise exec -- go build -o dist/atrium-print-agent.exe .
+
+# Build Go print agent for current OS (macOS)
+print-agent-build:
+    cd print-agent && mise exec -- go build -o dist/atrium-print-agent .
+
 # Run Solid Queue worker locally (for testing recurring jobs)
 jobs:
     mise exec -- bin/jobs

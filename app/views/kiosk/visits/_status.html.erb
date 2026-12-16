@@ -109,11 +109,20 @@
           </div>
 
           <div class="kiosk-visit-actions">
-            <%= link_to visit_badge_path(visit, auto_print: 1),
-                  target: "_blank",
-                  class: "kiosk-btn kiosk-btn-primary" do %>
-              <%= kiosk_icon :printer %>
-              Print Visitor Badge
+            <% if BadgePrinter.agent_mode? && visit.location.present? %>
+              <%= button_to visit_badge_path(visit),
+                    method: :post,
+                    class: "kiosk-btn kiosk-btn-primary" do %>
+                <%= kiosk_icon :printer %>
+                Reprint Visitor Badge
+              <% end %>
+            <% else %>
+              <%= link_to visit_badge_path(visit, auto_print: 1),
+                    target: "_blank",
+                    class: "kiosk-btn kiosk-btn-primary" do %>
+                <%= kiosk_icon :printer %>
+                Print Visitor Badge
+              <% end %>
             <% end %>
             <%= link_to kiosk_root_path, class: "kiosk-btn kiosk-btn-ghost" do %>
               Done &mdash; Return to Kiosk

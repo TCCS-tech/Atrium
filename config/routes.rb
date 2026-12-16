@@ -35,8 +35,14 @@ Rails.application.routes.draw do
     resource :license_frame_check, only: %i[create]
   end
 
+  namespace :api do
+    get "print_jobs/stream", to: "print_job_streams#show"
+    post "print_jobs/claim", to: "print_jobs#claim"
+    post "print_jobs/:id/complete", to: "print_jobs#complete"
+  end
+
   resources :visits, only: [] do
-    resource :badge, only: %i[show], module: :visits
+    resource :badge, only: %i[show create], module: :visits
   end
 
   get "/alerts/:token", to: "security_alerts#show", as: :security_alert
@@ -58,6 +64,7 @@ Rails.application.routes.draw do
       resource :id_scan, only: %i[show], module: :tools
       resource :photo_crop, only: %i[show create update], module: :tools
       resource :screening, only: %i[create], module: :tools
+      resource :print_test, only: %i[create], module: :tools
       resource :settings, only: %i[update], module: :tools
       resource :oneroster_sync, only: %i[create], module: :tools
       resource :blackbaud_import, only: %i[show create], module: :tools do

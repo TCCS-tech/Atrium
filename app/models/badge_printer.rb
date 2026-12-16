@@ -2,31 +2,61 @@ require "json"
 require "net/http"
 require "uri"
 
+# Coordinates visitor badge printing across adapters:
+#   - "agent"     (default when BADGE_PRINTER_ADAPTER=agent): queues a PrintJob for the local Go print agent
+#   - "browser"   (default fallback): opens the printable HTML badge view for browser / AirPrint
+#   - "printnode" (optional legacy): sends pdf_base64 to PrintNode API
 class BadgePrinter
-  def self.print(visit, badge_url: nil)
-    new.print(visit, badge_url:)
+  def self.adapter_name
+    new.adapter_name
   end
 
-  def print(visit, badge_url: nil)
-    visit.mark_badge_printed!
+  def self.agent_mode?
+    adapter_name == "agent"
+  end
 
-    if adapter_name == "printnode" && badge_url.present?
-      send_to_printnode(visit, badge_url)
+  def self.auto_print(visit, location: nil)
+    return nil unless agent_mode?
+
+    PrintJob.enqueue_for_visit!(visit, location: location)
+  rescue StandardError => e
+    Rails.logger.error("[BadgePrinter] Auto-print enqueue failed for visit #{visit.id}: #{e.message}")
+    nil
+  end
+
+  def self.print(visit, location: nil, badge_url: nil)
+    new.print(visit, location: location, badge_url: badge_url)
+  end
+
+  def adapter_name
+    return ENV["BADGE_PRINTER_ADAPTER"] if ENV["BADGE_PRINTER_ADAPTER"].present?
+    return "printnode" if ENV["PRINTNODE_API_KEY"].present? && ENV["PRINTNODE_PRINTER_ID"].present?
+
+    "agent"
+  end
+
+  def print(visit, location: nil, badge_url: nil)
+    case adapter_name
+    when "agent"
+      job = PrintJob.enqueue_for_visit!(visit, location: location)
+      if job
+        { mode: :agent, printed: true, print_job_id: job.id, location: job.location }
+      else
+        { mode: :agent, printed: false, error: "Visit has no print location assigned." }
+      end
+    when "printnode"
+      visit.mark_badge_printed!
+      send_to_printnode(visit)
     else
+      visit.mark_badge_printed!
       { mode: :browser, printed: true }
     end
   end
 
   private
 
-  def adapter_name
-    return ENV["BADGE_PRINTER_ADAPTER"] if ENV["BADGE_PRINTER_ADAPTER"].present?
-    return "printnode" if ENV["PRINTNODE_API_KEY"].present? && ENV["PRINTNODE_PRINTER_ID"].present?
-
-    "browser"
-  end
-
-  def send_to_printnode(visit, badge_url)
+  def send_to_printnode(visit)
+    pdf_bytes = BadgePdfGenerator.render(visit)
     uri = URI("https://api.printnode.com/printjobs")
     req = Net::HTTP::Post.new(uri.request_uri)
     req.basic_auth(ENV["PRINTNODE_API_KEY"], "")
@@ -34,8 +64,8 @@ class BadgePrinter
     req.body = JSON.generate(
       printerId: ENV["PRINTNODE_PRINTER_ID"].to_i,
       title: "Atrium Visitor Badge - #{visit.visitor.full_name}",
-      contentType: "pdf_uri",
-      content: badge_url,
+      contentType: "pdf_base64",
+      content: Base64.strict_encode64(pdf_bytes),
       source: "Atrium"
     )
 

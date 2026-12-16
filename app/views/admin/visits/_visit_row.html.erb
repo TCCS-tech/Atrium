@@ -127,12 +127,27 @@
                   class: "dropdown-item text-danger fw-semibold" %>
           </li>
         <% elsif visit.checked_in? %>
-          <li>
-            <%= link_to "Reprint Badge",
-                  visit_badge_path(visit, auto_print: 1),
-                  target: "_blank",
-                  class: "dropdown-item" %>
-          </li>
+          <% if BadgePrinter.agent_mode? && visit.location.present? %>
+            <li>
+              <%= button_to "Reprint Badge",
+                    visit_badge_path(visit),
+                    method: :post,
+                    class: "dropdown-item" %>
+            </li>
+            <li>
+              <%= link_to "Preview Badge",
+                    visit_badge_path(visit),
+                    target: "_blank",
+                    class: "dropdown-item" %>
+            </li>
+          <% else %>
+            <li>
+              <%= link_to "Reprint Badge",
+                    visit_badge_path(visit, auto_print: 1),
+                    target: "_blank",
+                    class: "dropdown-item" %>
+            </li>
+          <% end %>
           <li>
             <%= button_to "Force Sign-Out",
                   admin_visit_checkout_path(visit),

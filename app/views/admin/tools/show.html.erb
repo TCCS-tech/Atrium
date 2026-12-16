@@ -8,6 +8,97 @@
     </p>
   </div>
 
+  <!-- Badge Printers (Go Print Agent per Location) -->
+  <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <h2 class="h5 fw-bold tccs-navy mb-0">Badge Printers (DK-1234 60&times;86mm)</h2>
+          <span class="badge bg-info text-dark">Adapter: <%= @adapters[:badge_printer] %></span>
+        </div>
+        <div class="small text-muted">
+          Each campus location runs the Atrium Go print agent connected via SSE (with polling failsafe) to print badges automatically on check-in.
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+      <% Visit::LOCATIONS.each do |loc| %>
+        <% agent = @print_agents[loc] %>
+        <div class="col-12 col-md-4">
+          <div class="border rounded-4 p-3 bg-light h-100 d-flex flex-column justify-content-between gap-2">
+            <div>
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <span class="fw-bold tccs-navy text-capitalize"><%= loc %></span>
+                <% if agent&.online? %>
+                  <span class="badge bg-success">Online</span>
+                <% else %>
+                  <span class="badge bg-secondary">Offline</span>
+                <% end %>
+              </div>
+              <% if agent.present? %>
+                <div class="small text-muted">
+                  <div><strong>Printer:</strong> <%= agent.printer_name.presence || "Default" %></div>
+                  <% if agent.hostname.present? %>
+                    <div><strong>Host:</strong> <%= agent.hostname %> <%= "(#{agent.platform})" if agent.platform.present? %></div>
+                  <% end %>
+                  <div><strong>Last seen:</strong> <%= time_ago_in_words(agent.last_seen_at) %> ago</div>
+                </div>
+              <% else %>
+                <div class="small text-muted">No print agent connected yet.</div>
+              <% end %>
+            </div>
+            <div>
+              <%= button_to "Test Print (#{loc.titleize})",
+                    admin_tools_print_test_path(location: loc),
+                    method: :post,
+                    class: "btn btn-sm btn-outline-primary w-100" %>
+            </div>
+          </div>
+        </div>
+      <% end %>
+    </div>
+
+    <% if @recent_print_jobs.any? %>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 small">
+          <thead class="text-muted">
+            <tr>
+              <th>Job</th>
+              <th>Location</th>
+              <th>Visitor</th>
+              <th>Status</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @recent_print_jobs.each do |job| %>
+              <tr>
+                <td>#<%= job.id %></td>
+                <td class="text-capitalize"><%= job.location %></td>
+                <td><%= job.test_print? ? "Test Print" : job.visit.visitor.full_name %></td>
+                <td>
+                  <% badge_cls = case job.status
+                     when "printed" then "bg-success"
+                     when "failed" then "bg-danger"
+                     when "claimed" then "bg-primary"
+                     when "expired" then "bg-secondary"
+                     else "bg-warning text-dark"
+                     end %>
+                  <span class="badge <%= badge_cls %> text-capitalize"><%= job.status %></span>
+                  <% if job.error_message.present? %>
+                    <span class="text-danger ms-1"><%= job.error_message.truncate(60) %></span>
+                  <% end %>
+                </td>
+                <td class="text-muted"><%= job.created_at.strftime("%b %-d %-I:%M:%S %p") %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% end %>
+  </div>
+
   <!-- 1. Self-Serve Kiosk QR Code Access -->
   <div class="card border-0 shadow-sm rounded-4 p-4 mb-4">
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
