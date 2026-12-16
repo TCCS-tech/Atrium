@@ -33,16 +33,28 @@ module Api
       queue = PrintJobNotifier.subscribe(location)
       sse_write("connected", { location: location })
 
+      reloading = Rails.application.config.reloading_enabled?
+      wait_timeout = reloading ? 1 : HEARTBEAT_INTERVAL
+      last_ping_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
       loop do
-        event = queue.pop(timeout: HEARTBEAT_INTERVAL)
+        event = queue.pop(timeout: wait_timeout)
         if event
           sse_write("print_job", event)
         else
-          response.stream.write(": ping\n\n")
-          ActiveRecord::Base.connection_pool.with_connection do
-            PrintAgent.record_heartbeat!(**agent_meta)
+          # In development, release the code-reloader interlock immediately when a Ruby file changes
+          # so pending requests don't block waiting for this long-lived SSE stream to close.
+          break if reloading && Rails.application.reloader.check!
+
+          now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          if now - last_ping_at >= HEARTBEAT_INTERVAL
+            last_ping_at = now
+            response.stream.write(": ping\n\n")
+            ActiveRecord::Base.connection_pool.with_connection do
+              PrintAgent.record_heartbeat!(**agent_meta)
+            end
+            ActiveRecord::Base.connection_pool.release_connection
           end
-          ActiveRecord::Base.connection_pool.release_connection
         end
       end
     rescue IOError, ActionController::Live::ClientDisconnected, Errno::EPIPE, Errno::ECONNRESET

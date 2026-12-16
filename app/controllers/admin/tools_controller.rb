@@ -15,6 +15,7 @@ module Admin
         badge_printer: BadgePrinter.adapter_name
       }
       @print_agents = PrintAgent.status_by_location
+      @print_modes = AppSetting.print_modes_by_location
       @recent_print_jobs = PrintJob.includes(visit: :visitor).recent.limit(8)
       @api_keys = {
         gemini: mask_api_key(ENV["GEMINI_API_KEY"]),

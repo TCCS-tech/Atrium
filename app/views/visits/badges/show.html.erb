@@ -2,10 +2,13 @@
 <% content_for :hide_navbar, true %>
 <% content_for :hide_flash, true %>
 
-<% auto_browser_print = params[:auto_print] == "1" && !BadgePrinter.agent_mode? %>
-<div class="py-4 px-3" data-controller="badge-print" data-badge-print-auto-value="<%= auto_browser_print %>">
+<% agent_mode = BadgePrinter.agent_mode?(@visit.location) %>
+<% auto_browser_print = params[:auto_print] == "1" && !agent_mode %>
+<%= render "visits/badges/airprint_svg", visit: @visit %>
+
+<div class="badge-print-wrapper py-4 px-3 d-print-none" data-controller="badge-print" data-badge-print-auto-value="<%= auto_browser_print %>">
   <div class="d-flex flex-wrap justify-content-center align-items-center gap-2 mb-4 d-print-none">
-    <% if BadgePrinter.agent_mode? %>
+    <% if agent_mode %>
       <%= form_with url: visit_badge_path(@visit), method: :post, class: "d-flex align-items-center gap-2" do |f| %>
         <%= f.select :location,
               Visit::LOCATIONS.map { |loc| [ loc.titleize, loc ] },
@@ -14,15 +17,15 @@
               style: "width: auto;" %>
         <%= f.submit "Send to Printer", class: "btn btn-tccs-primary btn-lg px-4" %>
       <% end %>
-      <%= link_to "Download PDF (DK-1234)", visit_badge_path(@visit, format: :pdf), target: "_blank", class: "btn btn-outline-primary btn-lg" %>
       <button type="button" data-action="badge-print#print" class="btn btn-outline-secondary btn-lg">
-        Browser Print
+        AirPrint / Browser Print
       </button>
+      <%= link_to "Download PDF", visit_badge_path(@visit, format: :pdf, airprint: 1), target: "_blank", class: "btn btn-outline-primary btn-lg" %>
     <% else %>
       <button type="button" data-action="badge-print#print" class="btn btn-tccs-primary btn-lg px-4">
-        Print Badge (DK-1234 60×86mm)
+        Print Badge (DK-1234)
       </button>
-      <%= link_to "Download PDF", visit_badge_path(@visit, format: :pdf), target: "_blank", class: "btn btn-outline-primary btn-lg" %>
+      <%= link_to "Open PDF", visit_badge_path(@visit, format: :pdf, airprint: 1), target: "_blank", class: "btn btn-outline-primary btn-lg" %>
     <% end %>
     <button type="button" onclick="window.close()" class="btn btn-outline-secondary btn-lg">
       Close

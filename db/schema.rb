@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_182000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_15_235500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -129,6 +129,31 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_182000) do
     t.index ["archived"], name: "index_oneroster_users_on_archived"
     t.index ["role"], name: "index_oneroster_users_on_role"
     t.index ["source_id"], name: "index_oneroster_users_on_source_id", unique: true
+  end
+
+  create_table "print_agents", force: :cascade do |t|
+    t.string "location", null: false
+    t.string "hostname"
+    t.string "printer_name"
+    t.string "platform"
+    t.string "version"
+    t.datetime "last_seen_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["location"], name: "index_print_agents_on_location", unique: true
+  end
+
+  create_table "print_jobs", force: :cascade do |t|
+    t.bigint "visit_id"
+    t.string "location", null: false
+    t.string "status", default: "pending", null: false
+    t.text "error_message"
+    t.datetime "claimed_at"
+    t.datetime "printed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["location", "status", "created_at"], name: "index_print_jobs_on_location_and_status_and_created_at"
+    t.index ["visit_id"], name: "index_print_jobs_on_visit_id"
   end
 
   create_table "scan_telemetry_events", force: :cascade do |t|
@@ -387,6 +412,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_182000) do
   add_foreign_key "blackbaud_student_relations", "blackbaud_relations", column: "relation_bb_id", primary_key: "bb_id", on_delete: :cascade
   add_foreign_key "blackbaud_student_relations", "blackbaud_students", column: "student_bb_id", primary_key: "bb_id", on_delete: :cascade
   add_foreign_key "blacklist_entries", "users", column: "created_by_id"
+  add_foreign_key "print_jobs", "visits"
   add_foreign_key "security_contacts", "users", column: "created_by_id"
   add_foreign_key "sms_broadcasts", "users", column: "sender_id"
   add_foreign_key "solid_queue_batch_executions", "solid_queue_batches", column: "batch_id", on_delete: :cascade

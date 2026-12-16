@@ -2230,16 +2230,41 @@ body {
   border-radius: 6px;
 }
 
+.airprint-badge-sheet {
+  display: none;
+}
+
 @media print {
   @page {
-    size: 86mm 60mm;
+    size: 60mm 86mm;
     margin: 0;
   }
 
+  html,
   body {
     background: #fff !important;
     margin: 0 !important;
     padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+  }
+
+  .airprint-badge-sheet {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .airprint-badge-svg {
+    display: block;
+    width: 100% !important;
+    height: auto !important;
+  }
+
+  .badge-print-wrapper {
+    padding: 0 !important;
+    margin: 0 !important;
   }
 
   .visitor-badge-card {
@@ -2249,6 +2274,8 @@ body {
     border-radius: 0;
     box-shadow: none !important;
     margin: 0;
+    page-break-inside: avoid;
+    break-inside: avoid;
   }
 
   .visitor-badge-header {

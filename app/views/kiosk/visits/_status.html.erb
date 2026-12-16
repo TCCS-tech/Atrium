@@ -32,7 +32,15 @@
 
   <% elsif visit.checked_in? %>
     <% already_in = local_assigns[:already_signed_in] == true %>
-    <main class="kiosk-home kiosk-visit kiosk-accent-<%= accent_type %>">
+    <% use_agent_printer = BadgePrinter.agent_mode?(visit.location) && visit.location.present? %>
+    <% unless use_agent_printer %>
+      <%= render "visits/badges/airprint_svg", visit: visit %>
+    <% end %>
+    <main class="kiosk-home kiosk-visit kiosk-accent-<%= accent_type %> <%= "d-print-none" unless use_agent_printer %>"
+          <% unless use_agent_printer %>
+            data-controller="badge-print"
+            data-badge-print-auto-value="<%= !already_in %>"
+          <% end %>>
       <div class="kiosk-visit-inner">
         <div class="kiosk-visit-card <%= already_in ? "kiosk-visit-card-info" : "kiosk-visit-card-success" %>">
           <span class="kiosk-visit-status-icon" aria-hidden="true">
@@ -109,7 +117,7 @@
           </div>
 
           <div class="kiosk-visit-actions">
-            <% if BadgePrinter.agent_mode? && visit.location.present? %>
+            <% if use_agent_printer %>
               <%= button_to visit_badge_path(visit),
                     method: :post,
                     class: "kiosk-btn kiosk-btn-primary" do %>
@@ -117,12 +125,12 @@
                 Reprint Visitor Badge
               <% end %>
             <% else %>
-              <%= link_to visit_badge_path(visit, auto_print: 1),
-                    target: "_blank",
-                    class: "kiosk-btn kiosk-btn-primary" do %>
+              <button type="button"
+                      data-action="badge-print#print"
+                      class="kiosk-btn kiosk-btn-primary">
                 <%= kiosk_icon :printer %>
                 Print Visitor Badge
-              <% end %>
+              </button>
             <% end %>
             <%= link_to kiosk_root_path, class: "kiosk-btn kiosk-btn-ghost" do %>
               Done &mdash; Return to Kiosk

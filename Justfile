@@ -23,6 +23,9 @@ db-down:
 server:
     mise exec -- bin/rails server --binding 0.0.0.0
 
+print-agent:
+    ./print-agent/dist/atrium-print-agent --server http://localhost:3000 --location elementary --printer Brother_QL_820NWB
+
 # Query OneRoster API (e.g. just oneroster /users limit:5 "filter:role='guardian'")
 oneroster ENDPOINT *PARAMS:
     mise exec -- ruby script/oneroster.rb {{ENDPOINT}} {{PARAMS}}

@@ -6,7 +6,7 @@ class PrintJobTest < ActiveSupport::TestCase
       firstname: "Jane",
       lastname: "Doe",
       role: "visitor",
-      user_type: "visitor",
+      user_type: "guardian",
       phone: "760-555-1212"
     )
     @visit = Visit.create!(
@@ -52,9 +52,11 @@ class PrintJobTest < ActiveSupport::TestCase
   end
 
   test "CheckIn.perform! auto-enqueues a print job when cleared" do
-    assert_difference -> { PrintJob.where(location: "gate").count }, 1 do
-      visit = Visit::CheckIn.perform!(@visitor, location: "gate")
-      assert visit.checked_in?
+    with_agent_adapter do
+      assert_difference -> { PrintJob.where(location: "gate").count }, 1 do
+        visit = Visit::CheckIn.perform!(@visitor, location: "gate")
+        assert visit.checked_in?
+      end
     end
   end
 
@@ -62,8 +64,36 @@ class PrintJobTest < ActiveSupport::TestCase
     admin = User.create!(firstname: "Admin", lastname: "User", role: "admin", email: "admin-print@tccs.org")
     flagged = Visit.create!(visitor: @visitor, status: "pending_review", location: "secondary", alert_reason: "blacklist")
 
-    assert_difference -> { PrintJob.where(location: "secondary").count }, 1 do
-      flagged.override_and_allow!(admin: admin, note: "Verified in person")
+    with_agent_adapter do
+      assert_difference -> { PrintJob.where(location: "secondary").count }, 1 do
+        flagged.override_and_allow!(admin: admin, note: "Verified in person")
+      end
     end
+  end
+
+  test "per-location print mode allows mixing agent and iPad AirPrint locations" do
+    AppSetting.set_print_mode!("elementary", "agent")
+    AppSetting.set_print_mode!("gate", "browser")
+
+    assert BadgePrinter.agent_mode?("elementary")
+    assert_not BadgePrinter.agent_mode?("gate")
+
+    assert_difference -> { PrintJob.where(location: "elementary").count }, 1 do
+      Visit::CheckIn.perform!(@visitor, location: "elementary")
+    end
+
+    assert_no_difference -> { PrintJob.where(location: "gate").count } do
+      Visit::CheckIn.perform!(@visitor, location: "gate")
+    end
+  end
+
+  private
+
+  def with_agent_adapter
+    previous = ENV["BADGE_PRINTER_ADAPTER"]
+    ENV["BADGE_PRINTER_ADAPTER"] = "agent"
+    yield
+  ensure
+    ENV["BADGE_PRINTER_ADAPTER"] = previous
   end
 end

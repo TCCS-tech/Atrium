@@ -9,14 +9,11 @@ class BadgePdfGenerator
   PAGE_WIDTH_PT = (86.0 * MM_TO_PT).round(2)   # 243.78 pt
   PAGE_HEIGHT_PT = (60.0 * MM_TO_PT).round(2)  # 170.08 pt
 
-  NAVY = "1B365D"
-  RED = "B91C1C"
-  DARK_TEXT = "111827"
-  MUTED_TEXT = "4B5563"
-  LIGHT_BG = "F3F4F6"
-  BORDER = "D1D5DB"
+  # Pure black on white avoids thermal dithering and prints razor-sharp on Brother QL-820
+  BLACK = "000000"
+  WHITE = "FFFFFF"
 
-  def self.render(visit)
+  def self.render(visit, rotate_for_airprint: false)
     new(
       full_name: visit.visitor.full_name,
       initials: "#{visit.visitor.firstname.to_s.first}#{visit.visitor.lastname.to_s.first}".upcase,
@@ -24,11 +21,12 @@ class BadgePdfGenerator
       company: visit.visitor.company,
       checked_in_at: visit.checked_in_at || visit.created_at || Time.zone.now,
       location: visit.location,
-      photo_io: extract_photo_io(visit.visitor)
+      photo_io: extract_photo_io(visit.visitor),
+      rotate_for_airprint: rotate_for_airprint
     ).render
   end
 
-  def self.render_test(location:)
+  def self.render_test(location:, rotate_for_airprint: false)
     new(
       full_name: "Test Visitor Badge",
       initials: "OK",
@@ -36,7 +34,8 @@ class BadgePdfGenerator
       company: "Brother QL-820 / DK-1234",
       checked_in_at: Time.zone.now,
       location: location,
-      photo_io: nil
+      photo_io: nil,
+      rotate_for_airprint: rotate_for_airprint
     ).render
   end
 
@@ -59,7 +58,7 @@ class BadgePdfGenerator
     nil
   end
 
-  def initialize(full_name:, initials:, user_type:, company:, checked_in_at:, location:, photo_io:)
+  def initialize(full_name:, initials:, user_type:, company:, checked_in_at:, location:, photo_io:, rotate_for_airprint: false)
     @full_name = pdf_safe(full_name)
     @initials = pdf_safe(initials).presence || "V"
     @user_type = pdf_safe(user_type).presence || "VISITOR"
@@ -67,82 +66,63 @@ class BadgePdfGenerator
     @checked_in_at = checked_in_at || Time.zone.now
     @location = pdf_safe(location).presence
     @photo_io = photo_io
+    @rotate_for_airprint = rotate_for_airprint
   end
 
   def render
+    page_size = if @rotate_for_airprint
+      [ PAGE_HEIGHT_PT, PAGE_WIDTH_PT ] # 60mm x 86mm portrait for iOS AirPrint 1:1 match
+    else
+      [ PAGE_WIDTH_PT, PAGE_HEIGHT_PT ] # 86mm x 60mm landscape
+    end
+
     doc = Prawn::Document.new(
-      page_size: [ PAGE_WIDTH_PT, PAGE_HEIGHT_PT ],
+      page_size: page_size,
       margin: 0
     )
 
-    draw_header(doc)
-    draw_body(doc)
-    draw_footer(doc)
+    if @rotate_for_airprint
+      doc.translate(PAGE_HEIGHT_PT, 0) do
+        doc.rotate(90, origin: [ 0, 0 ]) do
+          draw_badge(doc)
+        end
+      end
+    else
+      draw_badge(doc)
+    end
 
     doc.render
   end
 
   private
 
+  def draw_badge(doc)
+    draw_header(doc)
+    draw_body(doc)
+    draw_footer(doc)
+  end
+
   def draw_header(doc)
-    header_height = 36.0
-    header_top = PAGE_HEIGHT_PT
-
-    doc.fill_color NAVY
-    doc.fill_rectangle [ 0, header_top ], PAGE_WIDTH_PT, header_height
-
-    doc.fill_color RED
-    doc.fill_rectangle [ 0, header_top - header_height ], PAGE_WIDTH_PT, 2.5
-
-    logo_path = Rails.root.join("app/assets/images/tccs-logo.png")
-    text_left = 10.0
-
-    if logo_path.exist?
-      doc.fill_color "FFFFFF"
-      doc.fill_rounded_rectangle [ 8, header_top - 6 ], 24, 24, 3
-      doc.image logo_path.to_s, at: [ 10, header_top - 8 ], fit: [ 20, 20 ]
-      text_left = 38.0
-    end
-
-    doc.fill_color "FFFFFF"
-    doc.font "Helvetica", style: :bold, size: 7.5
-    doc.text_box "TRI-CITY CHRISTIAN SCHOOL",
-      at: [ text_left, header_top - 8 ],
-      width: 138,
-      height: 11,
-      overflow: :shrink_to_fit,
-      min_font_size: 6
-
-    doc.font "Helvetica", style: :normal, size: 6
-    doc.text_box "CAMPUS VISITOR PASS",
-      at: [ text_left, header_top - 20 ],
-      width: 138,
-      height: 10
-
-    # Visitor type pill on right
-    pill_w = 54.0
-    pill_h = 15.0
-    pill_x = PAGE_WIDTH_PT - pill_w - 8.0
-    pill_y = header_top - 10.5
-
-    doc.fill_color RED
-    doc.fill_rounded_rectangle [ pill_x, pill_y ], pill_w, pill_h, 3
-    doc.fill_color "FFFFFF"
-    doc.font "Helvetica", style: :bold, size: 6.5
-    doc.text_box @user_type,
-      at: [ pill_x, pill_y - 3.5 ],
-      width: pill_w,
-      height: pill_h - 3,
+    doc.fill_color BLACK
+    doc.font "Helvetica", style: :bold, size: 15.5
+    doc.text_box "TRI-CITY CHRISTIAN",
+      at: [ 8.0, PAGE_HEIGHT_PT - 10.0 ],
+      width: PAGE_WIDTH_PT - 16.0,
+      height: 22.0,
       align: :center,
       overflow: :shrink_to_fit,
-      min_font_size: 5
+      min_font_size: 11
+
+    doc.stroke_color BLACK
+    doc.line_width 1.5
+    doc.stroke_horizontal_line 10.0, PAGE_WIDTH_PT - 10.0, at: PAGE_HEIGHT_PT - 34.0
   end
 
   def draw_body(doc)
-    body_top = PAGE_HEIGHT_PT - 46.0
+    body_top = PAGE_HEIGHT_PT - 42.0
     photo_x = 10.0
     photo_w = 68.0
-    photo_h = 84.0
+    photo_h = 92.0
 
     # Photo frame
     if @photo_io
@@ -156,67 +136,63 @@ class BadgePdfGenerator
       draw_initials_box(doc, photo_x, body_top, photo_w, photo_h)
     end
 
-    doc.stroke_color NAVY
-    doc.line_width 1.0
+    doc.stroke_color BLACK
+    doc.line_width 1.2
     doc.stroke_rectangle [ photo_x, body_top ], photo_w, photo_h
 
     # Visitor details on right
     info_x = photo_x + photo_w + 10.0
     info_w = PAGE_WIDTH_PT - info_x - 10.0
 
-    doc.fill_color NAVY
-    doc.font "Helvetica", style: :bold, size: 14
+    doc.fill_color BLACK
+    doc.font "Helvetica", style: :bold, size: 15
     doc.text_box @full_name,
       at: [ info_x, body_top ],
       width: info_w,
-      height: 34,
+      height: 36,
       leading: 1.5,
       overflow: :shrink_to_fit,
-      min_font_size: 8.5
+      min_font_size: 9
 
-    cursor_y = body_top - 36.0
+    cursor_y = body_top - 38.0
 
-    if @company.present?
-      doc.fill_color MUTED_TEXT
-      doc.font "Helvetica", style: :normal, size: 8
-      doc.text_box @company,
-        at: [ info_x, cursor_y ],
-        width: info_w,
-        height: 12,
-        overflow: :truncate
-      cursor_y -= 14.0
-    end
+    subtitle = @company.present? ? "#{@user_type} | #{@company}" : @user_type
+    doc.font "Helvetica", style: :bold, size: 8.5
+    doc.text_box subtitle,
+      at: [ info_x, cursor_y ],
+      width: info_w,
+      height: 13,
+      overflow: :truncate
+    cursor_y -= 16.0
 
-    doc.stroke_color BORDER
-    doc.line_width 0.6
+    doc.stroke_color BLACK
+    doc.line_width 0.75
     doc.stroke_horizontal_line info_x, PAGE_WIDTH_PT - 10.0, at: cursor_y
-    cursor_y -= 6.0
+    cursor_y -= 7.0
 
-    doc.fill_color DARK_TEXT
-    doc.font "Helvetica", style: :bold, size: 9
+    doc.font "Helvetica", style: :bold, size: 9.5
     doc.text_box @checked_in_at.strftime("%a, %b %-d, %Y"),
       at: [ info_x, cursor_y ],
       width: info_w,
-      height: 12
-    cursor_y -= 13.0
+      height: 13
+    cursor_y -= 14.0
 
     time_line = "In: #{@checked_in_at.strftime('%-I:%M %p %Z')}"
     time_line = "#{time_line} | #{@location.titleize}" if @location.present?
 
-    doc.fill_color MUTED_TEXT
-    doc.font "Helvetica", style: :normal, size: 7.5
+    doc.font "Helvetica", style: :normal, size: 8.5
     doc.text_box time_line,
       at: [ info_x, cursor_y ],
       width: info_w,
       height: 18,
       overflow: :shrink_to_fit,
-      min_font_size: 6.5
+      min_font_size: 7
   end
 
   def draw_initials_box(doc, x, top, width, height)
-    doc.fill_color LIGHT_BG
+    doc.fill_color WHITE
     doc.fill_rectangle [ x, top ], width, height
-    doc.fill_color MUTED_TEXT
+    doc.fill_color BLACK
     doc.font "Helvetica", style: :bold, size: 22
     doc.text_box @initials,
       at: [ x, top - (height / 2.0) + 12 ],
@@ -226,12 +202,12 @@ class BadgePdfGenerator
   end
 
   def draw_footer(doc)
-    doc.stroke_color BORDER
-    doc.line_width 0.5
+    doc.stroke_color BLACK
+    doc.line_width 0.6
     doc.stroke_horizontal_line 10.0, PAGE_WIDTH_PT - 10.0, at: 20.0
 
-    doc.fill_color MUTED_TEXT
-    doc.font "Helvetica", style: :normal, size: 6.5
+    doc.fill_color BLACK
+    doc.font "Helvetica", style: :bold, size: 6.8
     doc.text_box "Please wear this visitor badge visibly while on campus.",
       at: [ 10.0, 15.0 ],
       width: PAGE_WIDTH_PT - 20.0,

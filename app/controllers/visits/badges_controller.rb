@@ -7,14 +7,16 @@ module Visits
     def show
       respond_to do |format|
         format.html do
-          @print_result = if BadgePrinter.agent_mode?
+          @print_result = if BadgePrinter.agent_mode?(@visit.location)
             { mode: :agent, printed: false }
           else
             BadgePrinter.print(@visit, badge_url: visit_badge_url(@visit))
           end
         end
         format.pdf do
-          pdf_bytes = BadgePdfGenerator.render(@visit)
+          rotate = ActiveModel::Type::Boolean.new.cast(params[:airprint])
+          pdf_bytes = BadgePdfGenerator.render(@visit, rotate_for_airprint: rotate)
+          @visit.mark_badge_printed! if rotate
           send_data pdf_bytes,
             filename: "visitor-badge-#{@visit.id}.pdf",
             type: "application/pdf",

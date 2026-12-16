@@ -26,9 +26,11 @@ func (p *OSPrinter) Print(ctx context.Context, pdfPath string) error {
 	if p.printerName != "" {
 		args = append(args, "-d", p.printerName)
 	}
-	if p.media != "" {
-		args = append(args, "-o", "media="+p.media)
+	media := p.media
+	if media == "" {
+		media = "60x86mm"
 	}
+	args = append(args, "-o", "media="+media, "-o", "MediaType=labels", "-o", "landscape")
 	args = append(args, pdfPath)
 
 	cmd := exec.CommandContext(ctx, "lp", args...)

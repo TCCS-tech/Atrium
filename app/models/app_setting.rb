@@ -4,6 +4,8 @@ class AppSetting < ApplicationRecord
   KIOSK_ACCESS_CODE_KEY = "kiosk_access_code".freeze
   SECURITY_ALERT_SMS_KEY = "security_alert_sms_enabled".freeze
   PHOTO_CROPPER_PROMPT_KEY = "photo_cropper_prompt".freeze
+  PRINT_MODE_KEY_PREFIX = "badge_print_mode_".freeze
+  PRINT_MODES = %w[agent browser].freeze
 
   BLACKBAUD_AUTH_CODE_KEY = "blackbaud_authorization_code".freeze
   BLACKBAUD_ACCESS_TOKEN_KEY = "blackbaud_access_token".freeze
@@ -94,6 +96,29 @@ class AppSetting < ApplicationRecord
 
   def self.set_photo_cropper_prompt!(prompt)
     set!(PHOTO_CROPPER_PROMPT_KEY, prompt.to_s.strip)
+  end
+
+  def self.print_mode_for(location)
+    loc = PrintJob.normalize_location(location)
+    if loc.present?
+      stored = get("#{PRINT_MODE_KEY_PREFIX}#{loc}").to_s.strip.downcase
+      return stored if PRINT_MODES.include?(stored)
+    end
+
+    BadgePrinter.adapter_name
+  end
+
+  def self.set_print_mode!(location, mode)
+    loc = PrintJob.normalize_location(location)
+    normalized_mode = mode.to_s.strip.downcase
+    raise ArgumentError, "Invalid location: #{location}" if loc.blank?
+    raise ArgumentError, "Invalid print mode: #{mode}" unless PRINT_MODES.include?(normalized_mode)
+
+    set!("#{PRINT_MODE_KEY_PREFIX}#{loc}", normalized_mode)
+  end
+
+  def self.print_modes_by_location
+    Visit::LOCATIONS.index_with { |loc| print_mode_for(loc) }
   end
 
   def self.blackbaud_authorization_code

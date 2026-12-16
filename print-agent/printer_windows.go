@@ -29,7 +29,7 @@ func (p *OSPrinter) Print(ctx context.Context, pdfPath string) error {
 		return err
 	}
 
-	args := []string{"-silent", "-print-settings", "noscale"}
+	args := []string{"-silent", "-print-settings", "noscale,landscape"}
 	if p.printerName != "" {
 		args = append(args, "-print-to", p.printerName)
 	} else {

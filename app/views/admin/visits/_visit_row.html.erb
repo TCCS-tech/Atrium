@@ -127,7 +127,7 @@
                   class: "dropdown-item text-danger fw-semibold" %>
           </li>
         <% elsif visit.checked_in? %>
-          <% if BadgePrinter.agent_mode? && visit.location.present? %>
+          <% if BadgePrinter.agent_mode?(visit.location) && visit.location.present? %>
             <li>
               <%= button_to "Reprint Badge",
                     visit_badge_path(visit),

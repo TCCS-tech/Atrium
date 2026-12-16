@@ -1,0 +1,60 @@
+<%
+  visitor = visit.visitor
+  checked_in_at = visit.checked_in_at || visit.created_at || Time.zone.now
+  initials = "#{visitor.firstname.to_s.first}#{visitor.lastname.to_s.first}".upcase.presence || "V"
+  user_type = visitor.user_type.to_s.upcase.presence || "VISITOR"
+  subtitle = visitor.company.present? ? "#{user_type} | #{visitor.company}" : user_type
+  date_line = checked_in_at.strftime("%a, %b %-d, %Y")
+  time_line = "In: #{checked_in_at.strftime('%-I:%M %p %Z')}"
+  time_line = "#{time_line} | #{visit.location.titleize}" if visit.location.present?
+
+  photo_data_uri = begin
+    if visitor.badge_photo.attached?
+      blob = visitor.badge_photo.blob
+      "data:#{blob.content_type};base64,#{Base64.strict_encode64(blob.download)}"
+    end
+  rescue StandardError
+    nil
+  end
+
+  name_len = visitor.full_name.to_s.length
+  name_font_size = if name_len > 24
+    10.5
+  elsif name_len > 17
+    12.5
+  else
+    14.5
+  end
+%>
+<div class="airprint-badge-sheet" aria-hidden="true">
+  <svg class="airprint-badge-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 170.08 243.78" preserveAspectRatio="xMidYMid meet">
+    <rect x="0" y="0" width="170.08" height="243.78" fill="#ffffff"/>
+    <!-- Pre-rotated 90deg clockwise so 60x86mm portrait AirPrint outputs landscape on DK-1234 -->
+    <g transform="translate(170.08, 0) rotate(90)">
+      <!-- Header -->
+      <text x="121.89" y="21" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="17" fill="#000000">TRI-CITY CHRISTIAN</text>
+      <line x1="4" y1="30" x2="239.78" y2="30" stroke="#000000" stroke-width="1.6"/>
+
+      <!-- Visitor Photo / Initials -->
+      <rect x="4" y="37" width="72" height="100" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+      <% if photo_data_uri.present? %>
+        <image href="<%= photo_data_uri %>" x="5" y="38" width="70" height="98" preserveAspectRatio="xMidYMid slice"/>
+      <% else %>
+        <text x="40" y="95" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="24" fill="#000000"><%= initials %></text>
+      <% end %>
+
+      <!-- Visitor Details -->
+      <text x="85" y="56" font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="<%= name_font_size + 1.5 %>" fill="#000000"><%= visitor.full_name %></text>
+      <text x="85" y="75" font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="9.5" fill="#000000"><%= subtitle.truncate(30) %></text>
+
+      <line x1="85" y1="86" x2="239.78" y2="86" stroke="#000000" stroke-width="0.8"/>
+
+      <text x="85" y="104" font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="10.5" fill="#000000"><%= date_line %></text>
+      <text x="85" y="121" font-family="Helvetica, Arial, sans-serif" font-weight="400" font-size="9.5" fill="#000000"><%= time_line %></text>
+
+      <!-- Footer -->
+      <line x1="4" y1="146" x2="239.78" y2="146" stroke="#000000" stroke-width="0.7"/>
+      <text x="121.89" y="160" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="7.5" fill="#000000">Please wear this visitor badge visibly while on campus.</text>
+    </g>
+  </svg>
+</div>

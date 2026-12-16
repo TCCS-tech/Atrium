@@ -11,14 +11,21 @@ class BadgePrinter
     new.adapter_name
   end
 
-  def self.agent_mode?
-    adapter_name == "agent"
+  def self.mode_for(location)
+    return adapter_name if location.blank?
+
+    AppSetting.print_mode_for(location)
+  end
+
+  def self.agent_mode?(location = nil)
+    mode_for(location) == "agent"
   end
 
   def self.auto_print(visit, location: nil)
-    return nil unless agent_mode?
+    target_location = location.presence || visit.location
+    return nil unless target_location.present? && agent_mode?(target_location)
 
-    PrintJob.enqueue_for_visit!(visit, location: location)
+    PrintJob.enqueue_for_visit!(visit, location: target_location)
   rescue StandardError => e
     Rails.logger.error("[BadgePrinter] Auto-print enqueue failed for visit #{visit.id}: #{e.message}")
     nil
@@ -36,9 +43,11 @@ class BadgePrinter
   end
 
   def print(visit, location: nil, badge_url: nil)
-    case adapter_name
+    target_location = location.presence || visit.location
+
+    case self.class.mode_for(target_location)
     when "agent"
-      job = PrintJob.enqueue_for_visit!(visit, location: location)
+      job = PrintJob.enqueue_for_visit!(visit, location: target_location)
       if job
         { mode: :agent, printed: true, print_job_id: job.id, location: job.location }
       else
