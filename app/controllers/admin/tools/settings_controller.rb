@@ -39,7 +39,11 @@ module Admin
           mode = params[:print_mode].to_s.strip.downcase
           if loc.present? && AppSetting::PRINT_MODES.include?(mode)
             AppSetting.set_print_mode!(loc, mode)
-            label = mode == "agent" ? "Print Agent (USB PC)" : "iPad / Browser (AirPrint)"
+            label = case mode
+            when "agent" then "Print Agent (USB PC)"
+            when "browser" then "iPad / Browser (AirPrint)"
+            else "Auto-Print Disabled"
+            end
             redirect_to admin_tools_path, notice: "#{loc.titleize} badge printing set to #{label}."
           else
             redirect_to admin_tools_path, alert: "Invalid printer location or mode."

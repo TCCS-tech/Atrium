@@ -5,7 +5,7 @@ class AppSetting < ApplicationRecord
   SECURITY_ALERT_SMS_KEY = "security_alert_sms_enabled".freeze
   PHOTO_CROPPER_PROMPT_KEY = "photo_cropper_prompt".freeze
   PRINT_MODE_KEY_PREFIX = "badge_print_mode_".freeze
-  PRINT_MODES = %w[agent browser].freeze
+  PRINT_MODES = %w[agent browser disabled].freeze
 
   BLACKBAUD_AUTH_CODE_KEY = "blackbaud_authorization_code".freeze
   BLACKBAUD_ACCESS_TOKEN_KEY = "blackbaud_access_token".freeze

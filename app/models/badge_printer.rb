@@ -21,6 +21,10 @@ class BadgePrinter
     mode_for(location) == "agent"
   end
 
+  def self.disabled_mode?(location = nil)
+    mode_for(location) == "disabled"
+  end
+
   def self.auto_print(visit, location: nil)
     target_location = location.presence || visit.location
     return nil unless target_location.present? && agent_mode?(target_location)

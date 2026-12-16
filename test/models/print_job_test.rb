@@ -85,6 +85,12 @@ class PrintJobTest < ActiveSupport::TestCase
     assert_no_difference -> { PrintJob.where(location: "gate").count } do
       Visit::CheckIn.perform!(@visitor, location: "gate")
     end
+
+    AppSetting.set_print_mode!("secondary", "disabled")
+    assert BadgePrinter.disabled_mode?("secondary")
+    assert_no_difference -> { PrintJob.where(location: "secondary").count } do
+      Visit::CheckIn.perform!(@visitor, location: "secondary")
+    end
   end
 
   test "prune! keeps only the newest finished jobs and never deletes pending jobs" do

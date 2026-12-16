@@ -7,7 +7,7 @@ require "uri"
 # to decide whether the front of a driver's license is framed, sharp, and ready for auto-capture.
 class LicenseFrameEvaluator
   API_URL = "https://generativelanguage.googleapis.com/v1beta/decisions".freeze
-  DEFAULT_MODEL = "gemini-decision-1".freeze
+  DEFAULT_MODEL = "gemini-decision-2".freeze
 
   THRESHOLDS = {
     "is_front_of_id" => 0.75,

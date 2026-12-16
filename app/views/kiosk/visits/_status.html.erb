@@ -32,14 +32,16 @@
 
   <% elsif visit.checked_in? %>
     <% already_in = local_assigns[:already_signed_in] == true %>
-    <% use_agent_printer = BadgePrinter.agent_mode?(visit.location) && visit.location.present? %>
+    <% print_mode = BadgePrinter.mode_for(visit.location) %>
+    <% use_agent_printer = print_mode == "agent" && visit.location.present? %>
+    <% auto_airprint = print_mode == "browser" && !already_in %>
     <% unless use_agent_printer %>
       <%= render "visits/badges/airprint_svg", visit: visit %>
     <% end %>
     <main class="kiosk-home kiosk-visit kiosk-accent-<%= accent_type %> <%= "d-print-none" unless use_agent_printer %>"
           <% unless use_agent_printer %>
             data-controller="badge-print"
-            data-badge-print-auto-value="<%= !already_in %>"
+            data-badge-print-auto-value="<%= auto_airprint %>"
           <% end %>>
       <div class="kiosk-visit-inner">
         <div class="kiosk-visit-card <%= already_in ? "kiosk-visit-card-info" : "kiosk-visit-card-success" %>">
