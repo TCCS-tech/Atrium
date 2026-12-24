@@ -44,7 +44,7 @@ gem "active_storage_db"
 gem "prawn", "~> 2.5"
 
 # Google SSO authentication
-gem "omniauth", "~> 2.1"
+gem "omniauth", "~> 2.4"
 gem "omniauth-google-oauth2", "~> 1.2"
 gem "omniauth-rails_csrf_protection", "~> 2.0"
 
